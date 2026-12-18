@@ -17,6 +17,7 @@ import '../commands/flow_command.dart';
 import '../../../domains/presentation/commands/story_commands.dart';
 import '../../../sync/presentation/commands/pull_command.dart';
 import '../commands/mcp_command.dart';
+import '../commands/hub_command.dart';
 import 'package:shepherd/src/version.dart';
 import 'package:yaml/yaml.dart';
 import '../../domain/services/workspace_manifest_service.dart';
@@ -65,10 +66,19 @@ Future<void> executeShepherdCommand(List<String> arguments,
     return;
   }
 
-  // `ai` reads its own arguments (see ai_launcher.dart), so it is handled before
-  // the general parser, which would refuse the options it does not know.
+  // Commands that parse their own flags (so subcommand flags like --token,
+  // --owner, --json are never rejected by the root ArgParser).
   if (firstArg == 'ai') {
     await runAiLauncher(arguments.skip(1).toList());
+    return;
+  }
+  if (firstArg == 'mcp') {
+    await McpCommand.execute(arguments.skip(1).toList());
+    return;
+  }
+  if (firstArg == 'hub') {
+    final code = await HubCommand.execute(arguments.skip(1).toList());
+    if (code != 0) exitCode = code;
     return;
   }
 

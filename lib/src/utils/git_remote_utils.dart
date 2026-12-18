@@ -15,7 +15,8 @@ class GitRemoteHelper {
         lower.contains('ssh.dev.azure.com')) {
       return 'azure';
     }
-    if (lower.contains('hub.marmelo.tech')) {
+    if (lower.contains('hub.marmelo.tech') ||
+        parseHubRepo(remoteUrl) != null) {
       return 'hub';
     }
     if (lower.contains('github.com')) {
@@ -24,17 +25,36 @@ class GitRemoteHelper {
     return null;
   }
 
-  /// Parses a Marmelo Hub remote URL (`https://hub.marmelo.tech/<owner>/<repo>.git`)
-  /// into `(owner, repo)`.
+  /// Parses a Marmelo Hub remote URL into `(owner, repo)`.
+  /// Supports:
+  /// - `https://hub.marmelo.tech/<owner>/<repo>.git`
+  /// - `https://marmelo.tech/<owner>/<repo>.git`
+  /// - `git@hub.marmelo.tech:<owner>/<repo>.git`
+  /// - `ssh://git@hub.marmelo.tech/<owner>/<repo>.git`
   static ({String owner, String repo})? parseHubRepo(String url) {
     var clean = url.trim();
     if (clean.endsWith('.git')) clean = clean.substring(0, clean.length - 4);
-    final idx = clean.toLowerCase().indexOf('hub.marmelo.tech/');
-    if (idx < 0) return null;
-    final rest = clean.substring(idx + 'hub.marmelo.tech/'.length);
-    final parts = rest.split('/').where((s) => s.isNotEmpty).toList();
-    if (parts.length < 2) return null;
-    return (owner: parts[0], repo: parts[1]);
+    final lower = clean.toLowerCase();
+
+    for (final marker in ['hub.marmelo.tech/', 'hub.marmelo.tech:']) {
+      final idx = lower.indexOf(marker);
+      if (idx >= 0) {
+        final rest = clean.substring(idx + marker.length);
+        final parts = rest.split('/').where((s) => s.isNotEmpty).toList();
+        if (parts.length >= 2) {
+          return (owner: parts[0], repo: parts[1]);
+        }
+      }
+    }
+
+    final uri = Uri.tryParse(clean);
+    if (uri != null && uri.host.toLowerCase() == 'marmelo.tech') {
+      final parts = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+      if (parts.length >= 2) {
+        return (owner: parts[0], repo: parts[1]);
+      }
+    }
+    return null;
   }
 
   /// Parses a GitHub remote URL into a [GitHubRepoModel].

@@ -16,7 +16,7 @@ bool isDebugModeEnabled() {
   return false;
 }
 
-/// Reads the configured repository type from .shepherd/config.yaml ('github' or 'azure').
+/// Reads the configured repository type from .shepherd/config.yaml ('github', 'azure', or 'hub').
 String? getRepoType({String? projectPath}) {
   final basePath = projectPath ?? Directory.current.path;
   final configFile = File('$basePath/.shepherd/config.yaml');
@@ -26,7 +26,7 @@ String? getRepoType({String? projectPath}) {
     final config = loadYaml(content);
     if (config is Map && config['repoType'] != null) {
       final val = config['repoType'].toString().trim().toLowerCase();
-      if (val == 'github' || val == 'azure') return val;
+      if (val == 'github' || val == 'azure' || val == 'hub') return val;
     }
   } catch (_) {}
   return null;

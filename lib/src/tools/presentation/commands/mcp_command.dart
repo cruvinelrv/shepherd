@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:shepherd/src/ai_client/session_reader.dart';
 import 'package:shepherd/src/utils/ansi_colors.dart';
 import '../../../i18n/i18n.dart';
 import '../../data/models/mcp_server_config_model.dart';
 import '../../domain/services/mcp_client_service.dart';
+import '../../domain/services/mcp_oauth_service.dart';
 
 /// Handler for `shepherd mcp` command and Shell REPL `mcp` commands.
 class McpCommand {
@@ -23,6 +25,10 @@ class McpCommand {
         break;
       case 'connect':
         await _handleConnect(args.skip(1).toList());
+        break;
+      case 'disconnect':
+      case 'logout':
+        await _handleDisconnect(args.skip(1).toList());
         break;
       case 'help':
       default:
@@ -160,46 +166,114 @@ class McpCommand {
   }
 
   static Future<void> _handleConnect(List<String> args) async {
+    String serverId = 'marmelo';
     String url = 'https://mcp.marmelo.tech/mcp';
     String hubUrl = 'https://hub.marmelo.tech';
+    String scope = 'hub drive';
     String? token;
+    bool forceOAuth = false;
+    bool useSession = false;
 
     for (var i = 0; i < args.length; i++) {
-      if (args[i] == '--token' && i + 1 < args.length) {
+      final a = args[i];
+      if (a == '--token' && i + 1 < args.length) {
         token = args[++i].trim();
-      } else if (args[i] == '--url' && i + 1 < args.length) {
+      } else if (a.startsWith('--token=')) {
+        token = a.substring('--token='.length).trim();
+      } else if (a == '--url' && i + 1 < args.length) {
         url = args[++i].trim();
-      } else if (args[i] == '--hub-url' && i + 1 < args.length) {
+      } else if (a.startsWith('--url=')) {
+        url = a.substring('--url='.length).trim();
+      } else if (a == '--hub-url' && i + 1 < args.length) {
         hubUrl = args[++i].trim();
+      } else if (a == '--scope' && i + 1 < args.length) {
+        scope = args[++i].trim();
+      } else if (a == '--oauth' || a == '--browser') {
+        forceOAuth = true;
+      } else if (a == '--use-session') {
+        useSession = true;
+      } else if (!a.startsWith('-') && a.trim().isNotEmpty) {
+        serverId = a.trim().toLowerCase();
       }
     }
 
     if (token == null || token.isEmpty) {
-      final session = LoginSession.read();
-      if (session == null || session.token.isEmpty) {
-        print('${AnsiColors.brightRed}Você precisa fazer `shepherd login` antes (ou passar `--token mhub_...`).${AnsiColors.reset}');
-        return;
+      final envToken = Platform.environment['MARMELO_MCP_TOKEN']?.trim() ?? '';
+      if (!forceOAuth && !useSession && envToken.isNotEmpty) {
+        token = envToken;
+      } else if (useSession) {
+        final session = LoginSession.read();
+        if (session == null || session.token.isEmpty) {
+          print(
+            '${AnsiColors.brightRed}Run `shepherd login` first (or use OAuth via `shepherd mcp connect` / `--token mhub_...`).${AnsiColors.reset}',
+          );
+          return;
+        }
+        token = await _mintHubAIToken(hubUrl, session.token) ?? session.token;
+      } else {
+        // Default: OAuth 2.1 PKCE login via Marmelo SSO in browser (with automatic refresh).
+        try {
+          final creds = await McpOAuthService.authorizeInBrowser(
+            serverId: serverId,
+            mcpUri: Uri.parse(url),
+            scope: scope,
+            log: print,
+          );
+          McpOAuthService.save(creds);
+          token = creds.accessToken;
+          print(
+            '${AnsiColors.brightGreen}✓ Authenticated via OAuth 2.1 with Marmelo SSO!${AnsiColors.reset}',
+          );
+        } catch (e) {
+          print(
+            '${AnsiColors.brightRed}OAuth login failed:${AnsiColors.reset} $e',
+          );
+          print(
+            'Tip: you can also connect with a Marmelo Hub token: shepherd mcp connect --token mhub_...',
+          );
+          return;
+        }
       }
-      token = await _mintHubAIToken(hubUrl, session.token) ?? session.token;
+    } else {
+      // Explicit static token replaces any old OAuth state for this server.
+      McpOAuthService.delete(serverId);
     }
 
     final cfg = McpServerConfigModel(
-      id: 'marmelo',
-      name: 'marmelo',
+      id: serverId,
+      name: serverId,
       transport: 'http',
       url: url,
       headers: {'Authorization': 'Bearer $token'},
     );
     McpClientService.saveGlobalServer(cfg);
-    stdoutWrite('Conectando em $url...');
+    stdoutWrite('Connecting to $url...');
     try {
       final tools = await McpClientService.listToolsForServer(cfg);
-      print('${AnsiColors.brightGreen}OK${AnsiColors.reset} (${tools.length} ferramentas disponíveis no Marmelo MCP)');
+      print(
+        '${AnsiColors.brightGreen}OK${AnsiColors.reset} (${tools.length} tools available on Marmelo MCP)',
+      );
       for (final tl in tools) {
         print('  ⚡ ${AnsiColors.brightYellow}${tl.name}${AnsiColors.reset}');
       }
     } catch (e) {
-      print('${AnsiColors.brightYellow}Salvo em ~/.shepherd/mcp.json, mas o teste falhou:${AnsiColors.reset} $e');
+      print(
+        '${AnsiColors.brightYellow}Saved to ~/.shepherd/mcp.json (0600), but handshake failed:${AnsiColors.reset} $e',
+      );
+    }
+  }
+
+  static Future<void> _handleDisconnect(List<String> args) async {
+    final serverId = args.isNotEmpty ? args.first.trim().toLowerCase() : 'marmelo';
+    final removed = McpClientService.removeGlobalServer(serverId);
+    if (removed) {
+      print(
+        '${AnsiColors.brightGreen}✓ Removed MCP server "$serverId" and saved OAuth credentials.${AnsiColors.reset}',
+      );
+    } else {
+      print(
+        '${AnsiColors.brightYellow}MCP server "$serverId" was not saved in ~/.shepherd/mcp.json.${AnsiColors.reset}',
+      );
     }
   }
 
@@ -236,7 +310,8 @@ ${AnsiColors.bold}${AnsiColors.brightCyan}${t('mcp.help_title')}$x
 
   ${g}shepherd mcp$x ${t('mcp.help_list')} ${g}mcp list$x        ${t('mcp.help_list_desc')}
   ${g}shepherd mcp status$x               ${t('mcp.help_status_desc')}
-  ${g}shepherd mcp connect [marmelo]$x    Conecta ao Marmelo MCP (mcp.marmelo.tech)
+  ${g}shepherd mcp connect [marmelo]$x       Connect to Marmelo MCP via OAuth 2.1 (or --token mhub_...)
+  ${g}shepherd mcp disconnect [marmelo]$x    Remove saved MCP server and OAuth credentials
   ${g}shepherd mcp call <srv> <tool> [args]$x ${t('mcp.help_call_desc')}
 ''');
   }

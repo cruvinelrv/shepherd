@@ -5,8 +5,10 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import '../../data/models/mcp_server_config_model.dart';
 import '../../data/models/mcp_tool_model.dart';
+import '../../../version.dart';
 import '../entities/mcp_server_config_entity.dart';
 import '../entities/mcp_tool_entity.dart';
+import 'mcp_oauth_service.dart';
 
 /// Service responsible for managing connections to MCP (Model Context Protocol) servers.
 /// 100% interoperable with Shepherd Studio Engine (pkg/mcpclient) and Shepherd Intelligence,
@@ -16,14 +18,20 @@ class McpClientService {
   /// 1. `~/.shepherd/mcp_servers.json` (Shepherd Studio default global registry)
   /// 2. `.shepherd/mcp_servers.json` (Workspace registry)
   /// 3. `.shepherd/mcp.json` (Standard fallback)
-  static List<McpServerConfigModel> loadConfigs({String? basePath}) {
+  static List<McpServerConfigModel> loadConfigs({
+    String? basePath,
+    String? homePath,
+  }) {
     final configs = <String, McpServerConfigModel>{};
     final root = basePath ?? Directory.current.path;
 
     // 1. Global registry (~/.shepherd/mcp_servers.json)
-    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+    final home = homePath ??
+        Platform.environment['HOME'] ??
+        Platform.environment['USERPROFILE'];
     if (home != null) {
-      final globalStudioFile = File(p.join(home, '.shepherd', 'mcp_servers.json'));
+      final globalStudioFile =
+          File(p.join(home, '.shepherd', 'mcp_servers.json'));
       _parseConfigFile(globalStudioFile, configs);
 
       final globalMcpFile = File(p.join(home, '.shepherd', 'mcp.json'));
@@ -38,6 +46,39 @@ class McpClientService {
     _parseConfigFile(localMcpFile, configs);
 
     return configs.values.where((c) => c.enabled).toList();
+  }
+
+  /// Finds the configured Marmelo MCP server, falling back to `MARMELO_MCP_TOKEN`
+  /// when set in the environment.
+  static McpServerConfigModel? findMarmeloConfig({
+    String? basePath,
+    String? homePath,
+  }) {
+    final configs = loadConfigs(basePath: basePath, homePath: homePath);
+    for (final c in configs) {
+      if (c.id.toLowerCase() == 'marmelo' ||
+          c.name.toLowerCase() == 'marmelo' ||
+          (c.url?.toLowerCase().contains('mcp.marmelo.tech') ?? false)) {
+        return c;
+      }
+    }
+    final envToken = Platform.environment['MARMELO_MCP_TOKEN']?.trim() ?? '';
+    if (envToken.isNotEmpty) {
+      final rawUrl = Platform.environment['MARMELO_MCP_URL']?.trim() ?? '';
+      final url = rawUrl.isEmpty
+          ? 'https://mcp.marmelo.tech/mcp'
+          : (rawUrl.endsWith('/mcp')
+              ? rawUrl
+              : '${rawUrl.replaceAll(RegExp(r'/+$'), '')}/mcp');
+      return McpServerConfigModel(
+        id: 'marmelo',
+        name: 'marmelo',
+        transport: 'http',
+        url: url,
+        headers: {'Authorization': 'Bearer $envToken'},
+      );
+    }
+    return null;
   }
 
   static void _parseConfigFile(File file, Map<String, McpServerConfigModel> target) {
@@ -166,7 +207,7 @@ class McpClientService {
         'params': {
           'protocolVersion': '2024-11-05',
           'capabilities': {},
-          'clientInfo': {'name': 'shepherd-cli', 'version': '0.11.2'},
+          'clientInfo': {'name': 'shepherd-cli', 'version': shepherdVersion},
         },
       }));
       await process.stdin.flush();
@@ -241,7 +282,7 @@ class McpClientService {
         'params': {
           'protocolVersion': '2024-11-05',
           'capabilities': {},
-          'clientInfo': {'name': 'shepherd-cli', 'version': '0.11.2'},
+          'clientInfo': {'name': 'shepherd-cli', 'version': shepherdVersion},
         },
       }));
       await process.stdin.flush();
@@ -341,14 +382,14 @@ class McpClientService {
             'params': {
               'protocolVersion': '2024-11-05',
               'capabilities': {},
-              'clientInfo': {'name': 'shepherd', 'version': '0.15.4'},
+              'clientInfo': {'name': 'shepherd', 'version': shepherdVersion},
             },
           }),
         )
         .timeout(timeout);
 
     if (initResp.statusCode == 401 || initResp.statusCode == 403) {
-      throw HttpException('HTTP ${initResp.statusCode} (não autorizado)', uri: uri);
+      throw HttpException('HTTP ${initResp.statusCode} (unauthorized)', uri: uri);
     }
     if (initResp.statusCode < 200 || initResp.statusCode >= 300) {
       throw HttpException('HTTP ${initResp.statusCode}: ${initResp.body}', uri: uri);
@@ -378,42 +419,116 @@ class McpClientService {
     return sid;
   }
 
+  static Future<McpServerConfigEntity> _resolveHttpConfig(
+    McpServerConfigEntity config, {
+    bool forceRefresh = false,
+    String? homePath,
+  }) async {
+    final oauth = McpOAuthService.load(config.id, homePath: homePath);
+    if (oauth == null) return config;
+
+    var active = oauth;
+    if (forceRefresh || oauth.isExpired()) {
+      active = await McpOAuthService.refresh(oauth);
+      McpOAuthService.save(active, homePath: homePath);
+      final updated = McpServerConfigModel(
+        id: config.id,
+        name: config.name,
+        transport: config.transport,
+        command: config.command,
+        args: config.args,
+        url: config.url,
+        env: config.env,
+        headers: {
+          ...config.headers,
+          'Authorization': 'Bearer ${active.accessToken}',
+        },
+        enabled: config.enabled,
+      );
+      try {
+        saveGlobalServer(updated, homePath: homePath);
+      } catch (_) {}
+      return updated;
+    }
+
+    return McpServerConfigModel(
+      id: config.id,
+      name: config.name,
+      transport: config.transport,
+      command: config.command,
+      args: config.args,
+      url: config.url,
+      env: config.env,
+      headers: {
+        ...config.headers,
+        'Authorization': 'Bearer ${active.accessToken}',
+      },
+      enabled: config.enabled,
+    );
+  }
+
   static Future<List<McpToolEntity>> _listToolsHttp(
     McpServerConfigEntity config, {
     required Duration timeout,
+    bool allowRefresh = true,
   }) async {
     if (config.url == null || config.url!.isEmpty) return [];
-    final uri = Uri.parse(config.url!);
-    final sid = await _initHttpSession(uri, config, timeout);
-    final response = await http
-        .post(
-          uri,
-          headers: _httpHeaders(config, sessionId: sid),
-          body: jsonEncode({
-            'jsonrpc': '2.0',
-            'id': 1,
-            'method': 'tools/list',
-            'params': {},
-          }),
-        )
-        .timeout(timeout);
+    final effective = await _resolveHttpConfig(config);
+    final uri = Uri.parse(effective.url!);
+    try {
+      final sid = await _initHttpSession(uri, effective, timeout);
+      final response = await http
+          .post(
+            uri,
+            headers: _httpHeaders(effective, sessionId: sid),
+            body: jsonEncode({
+              'jsonrpc': '2.0',
+              'id': 1,
+              'method': 'tools/list',
+              'params': {},
+            }),
+          )
+          .timeout(timeout);
 
-    if (response.statusCode == 401 || response.statusCode == 403) {
-      throw HttpException('HTTP ${response.statusCode} (não autorizado)', uri: uri);
-    }
-    if (response.statusCode == 200) {
-      final dynamic parsed = _decodeMcpHttpBody(response);
-      if (parsed is Map && parsed['result'] is Map && parsed['result']['tools'] is List) {
-        final toolsList = <McpToolEntity>[];
-        for (final item in parsed['result']['tools'] as List) {
-          if (item is Map) {
-            toolsList.add(McpToolModel.fromJson(config.name, Map<String, dynamic>.from(item)));
-          }
-        }
-        return toolsList;
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        throw HttpException(
+          'HTTP ${response.statusCode} (unauthorized)',
+          uri: uri,
+        );
       }
+      if (response.statusCode == 200) {
+        final dynamic parsed = _decodeMcpHttpBody(response);
+        if (parsed is Map &&
+            parsed['result'] is Map &&
+            parsed['result']['tools'] is List) {
+          final toolsList = <McpToolEntity>[];
+          for (final item in parsed['result']['tools'] as List) {
+            if (item is Map) {
+              toolsList.add(
+                McpToolModel.fromJson(
+                  effective.name,
+                  Map<String, dynamic>.from(item),
+                ),
+              );
+            }
+          }
+          return toolsList;
+        }
+      }
+      throw HttpException(
+        'HTTP ${response.statusCode}: ${response.body}',
+        uri: uri,
+      );
+    } on HttpException catch (e) {
+      if (allowRefresh &&
+          e.message.contains('401') &&
+          McpOAuthService.load(config.id) != null) {
+        final refreshed =
+            await _resolveHttpConfig(config, forceRefresh: true);
+        return _listToolsHttp(refreshed, timeout: timeout, allowRefresh: false);
+      }
+      rethrow;
     }
-    throw HttpException('HTTP ${response.statusCode}: ${response.body}', uri: uri);
   }
 
   static Future<String> _callToolHttp(
@@ -421,17 +536,19 @@ class McpClientService {
     String toolName,
     Map<String, dynamic> arguments, {
     required Duration timeout,
+    bool allowRefresh = true,
   }) async {
     if (config.url == null || config.url!.isEmpty) {
       return 'HTTP URL not configured for ${config.name}';
     }
     try {
-      final uri = Uri.parse(config.url!);
-      final sid = await _initHttpSession(uri, config, timeout);
+      final effective = await _resolveHttpConfig(config);
+      final uri = Uri.parse(effective.url!);
+      final sid = await _initHttpSession(uri, effective, timeout);
       final response = await http
           .post(
             uri,
-            headers: _httpHeaders(config, sessionId: sid),
+            headers: _httpHeaders(effective, sessionId: sid),
             body: jsonEncode({
               'jsonrpc': '2.0',
               'id': 1,
@@ -444,6 +561,20 @@ class McpClientService {
           )
           .timeout(timeout);
 
+      if (response.statusCode == 401 &&
+          allowRefresh &&
+          McpOAuthService.load(config.id) != null) {
+        final refreshed =
+            await _resolveHttpConfig(config, forceRefresh: true);
+        return _callToolHttp(
+          refreshed,
+          toolName,
+          arguments,
+          timeout: timeout,
+          allowRefresh: false,
+        );
+      }
+
       if (response.statusCode == 200) {
         final dynamic parsed = _decodeMcpHttpBody(response);
         if (parsed is Map) {
@@ -454,8 +585,15 @@ class McpClientService {
           if (result is Map && result['content'] is List) {
             final buffer = StringBuffer();
             for (final item in result['content'] as List) {
-              if (item is Map && item['text'] != null) {
-                buffer.writeln(item['text']);
+              if (item is Map) {
+                if (item['text'] != null) {
+                  buffer.writeln(item['text']);
+                } else if (item['type'] == 'image') {
+                  final mime = item['mimeType'] ?? 'image/png';
+                  final data = item['data']?.toString() ?? '';
+                  final approxBytes = (data.length * 3) ~/ 4;
+                  buffer.writeln('[$mime: ~$approxBytes bytes]');
+                }
               }
             }
             return buffer.toString().trim();
@@ -464,16 +602,33 @@ class McpClientService {
         }
       }
       return 'HTTP ${response.statusCode}: ${response.body}';
+    } on HttpException catch (e) {
+      if (allowRefresh &&
+          e.message.contains('401') &&
+          McpOAuthService.load(config.id) != null) {
+        final refreshed =
+            await _resolveHttpConfig(config, forceRefresh: true);
+        return _callToolHttp(
+          refreshed,
+          toolName,
+          arguments,
+          timeout: timeout,
+          allowRefresh: false,
+        );
+      }
+      return 'Falha ao executar ferramenta MCP HTTP [$toolName]: $e';
     } catch (e) {
       return 'Falha ao executar ferramenta MCP HTTP [$toolName]: $e';
     }
   }
 
-  /// Persists or updates a server entry in `~/.shepherd/mcp.json` (or `home`).
+  /// Persists or updates a server entry in `~/.shepherd/mcp.json` (or `home`) with 0600 permissions.
   static void saveGlobalServer(McpServerConfigModel server, {String? homePath}) {
-    final home = homePath ?? Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+    final home = homePath ??
+        Platform.environment['HOME'] ??
+        Platform.environment['USERPROFILE'];
     if (home == null) {
-      throw StateError('HOME não definido');
+      throw StateError('HOME is not defined');
     }
     final file = File(p.join(home, '.shepherd', 'mcp.json'));
     file.parent.createSync(recursive: true);
@@ -489,7 +644,41 @@ class McpClientService {
         : <String, dynamic>{};
     servers[server.id] = server.toJson();
     root['mcpServers'] = servers;
-    file.writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(root)}\n');
+    file.writeAsStringSync(
+      '${const JsonEncoder.withIndent('  ').convert(root)}\n',
+    );
+    if (!Platform.isWindows) {
+      try {
+        Process.runSync('chmod', ['600', file.path]);
+      } catch (_) {}
+    }
+  }
+
+  /// Removes a server entry from `~/.shepherd/mcp.json` and any associated OAuth credentials.
+  static bool removeGlobalServer(String serverId, {String? homePath}) {
+    final home = homePath ??
+        Platform.environment['HOME'] ??
+        Platform.environment['USERPROFILE'];
+    McpOAuthService.delete(serverId, homePath: homePath);
+    if (home == null) return false;
+    final file = File(p.join(home, '.shepherd', 'mcp.json'));
+    if (!file.existsSync()) return false;
+    try {
+      final decoded = jsonDecode(file.readAsStringSync());
+      if (decoded is Map && decoded['mcpServers'] is Map) {
+        final root = Map<String, dynamic>.from(decoded);
+        final servers = Map<String, dynamic>.from(root['mcpServers'] as Map);
+        final removed = servers.remove(serverId) != null;
+        if (removed) {
+          root['mcpServers'] = servers;
+          file.writeAsStringSync(
+            '${const JsonEncoder.withIndent('  ').convert(root)}\n',
+          );
+        }
+        return removed;
+      }
+    } catch (_) {}
+    return false;
   }
 
   static Future<Map<String, dynamic>> _waitForResponse(

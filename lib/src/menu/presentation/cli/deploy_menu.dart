@@ -3,6 +3,7 @@ import 'package:shepherd/src/utils/ansi_colors.dart';
 import 'package:yaml/yaml.dart';
 import '../../../config/data/datasources/local/config_database.dart';
 import '../../../deploy/presentation/controllers/github_pr_command.dart';
+import '../../../deploy/presentation/controllers/marmelo_hub_pr_command.dart';
 import '../../../utils/shepherd_regex.dart';
 import '../../../utils/config_utils.dart';
 import '../../../utils/git_remote_utils.dart';
@@ -342,6 +343,32 @@ Future<void> runDeployStepByStep({
           workItems,
           reviewers
         ]);
+      } else if (repoType == 'hub') {
+        print(
+            'Repository type configured: Marmelo Hub. Using Marmelo MCP PR command.');
+        final gitRepoUrl = await _getGitRemoteUrl();
+        final gitBranch = await _getGitCurrentBranch();
+        final parsedHub = GitRemoteHelper.parseHubRepo(gitRepoUrl);
+        final defaultRepo = parsedHub != null
+            ? '${parsedHub.owner}/${parsedHub.repo}'
+            : gitRepoUrl;
+        final repoInput =
+            readLinePrompt('Repository [default: $defaultRepo]: ')?.trim();
+        final repo =
+            (repoInput != null && repoInput.isNotEmpty) ? repoInput : defaultRepo;
+        final source =
+            readLinePrompt('Source branch [default: $gitBranch]: ')?.trim();
+        final target =
+            readLinePrompt('Target branch [default: $baseBranch]: ')?.trim();
+        final title = readNonEmptyInput('PR title: ');
+        final desc = readLinePrompt('Description (optional): ') ?? '';
+        await runMarmeloHubOpenPrCommand([
+          repo,
+          (source != null && source.isNotEmpty) ? source : gitBranch,
+          (target != null && target.isNotEmpty) ? target : baseBranch,
+          title,
+          desc,
+        ]);
       } else {
         print('Repository type not configured. Choose in shepherd config > 3.');
       }
@@ -359,9 +386,9 @@ void printDeployMenu(String? repoType, {bool pullRequestEnabled = true}) {
   print('  3. Change app version in pubspec.yaml (manual)');
   if (pullRequestEnabled) {
     print(
-        '  4. ${repoType == 'azure' ? 'Open Pull Request (Azure CLI)' : repoType == 'github' ? 'Open Pull Request (GitHub CLI)' : 'Open Pull Request (configure repo type)'}');
+        '  4. ${repoType == 'hub' ? 'Open Pull Request (Marmelo Hub via MCP)' : repoType == 'azure' ? 'Open Pull Request (Azure CLI)' : repoType == 'github' ? 'Open Pull Request (GitHub CLI)' : 'Open Pull Request (configure repo type)'}');
     print(
-        '  5. ${repoType == 'azure' ? 'Resend pending PR (Azure)' : repoType == 'github' ? 'Resend pending PR (GitHub)' : 'Resend pending PR (configure repo type)'}');
+        '  5. ${repoType == 'hub' ? 'Resend pending PR (Marmelo Hub)' : repoType == 'azure' ? 'Resend pending PR (Azure)' : repoType == 'github' ? 'Resend pending PR (GitHub)' : 'Resend pending PR (configure repo type)'}');
   }
   print('  9. Back to main menu');
   print('  0. Exit\n');

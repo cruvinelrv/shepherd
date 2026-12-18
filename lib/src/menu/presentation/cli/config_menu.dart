@@ -31,10 +31,11 @@ Future<void> showConfigMenuLoop({
         break;
       case '3':
         // Select repository type
-        final repoType =
-            readNonEmptyInput('Repository type (github/azure): ').toLowerCase();
-        if (repoType != 'github' && repoType != 'azure') {
-          print('Invalid type. Use "github" or "azure".');
+        final repoType = readNonEmptyInput(
+          'Repository type (hub/github/azure): ',
+        ).toLowerCase();
+        if (repoType != 'github' && repoType != 'azure' && repoType != 'hub') {
+          print('Invalid type. Use "hub", "github", or "azure".');
           pauseForEnter();
           break;
         }
@@ -83,7 +84,7 @@ Shepherd Config - Configuration and Settings
 
   1. Interactive configuration for Shepherd
   2. Edit person/owner GitHub username
-  3. Select repository type (github/azure)
+  3. Select repository type (hub/github/azure)
   4. Manage environments
   9. Back to main menu
   0. Exit

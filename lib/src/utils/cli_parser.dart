@@ -48,6 +48,7 @@ ArgParser buildShepherdArgParser() {
   parser.addCommand('pull');
   parser.addCommand('shell');
   parser.addCommand('mcp');
+  parser.addCommand('hub');
   parser.addCommand('lang');
 
   final testCommand = parser.addCommand('test');

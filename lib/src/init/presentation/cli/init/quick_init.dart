@@ -117,7 +117,7 @@ Future<int> runQuickInit(
   }
   String? hubOwner = opts.hubOwner;
   if (repoType == 'hub' && hubOwner == null && interactive) {
-    hubOwner = answer('Dono/organização no Marmelo Hub (ex.: marmelotech)', 'marmelotech');
+    hubOwner = answer('Marmelo Hub owner/organization (e.g. marmelotech)', 'marmelotech');
     if (hubOwner.isEmpty) hubOwner = null;
   }
 
@@ -134,9 +134,7 @@ Future<int> runQuickInit(
   await writeQuickInit(plan, here);
 
   if (repoType == 'hub' && hubOwner != null && hubOwner.isNotEmpty) {
-    final marmeloMcp = McpClientService.loadConfigs(basePath: here.path)
-        .where((c) => c.name.toLowerCase() == 'marmelo' || (c.url?.contains('mcp.marmelo.tech') ?? false))
-        .firstOrNull;
+    final marmeloMcp = McpClientService.findMarmeloConfig(basePath: here.path);
     if (marmeloMcp != null) {
       final res = await McpClientService.callTool(marmeloMcp, 'hub_create_repo', {
         'owner': hubOwner,

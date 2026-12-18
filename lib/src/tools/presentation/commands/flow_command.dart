@@ -398,12 +398,11 @@ Future<void> runFlowCommand(List<String> arguments) async {
           final hubRepo = GitRemoteHelper.parseHubRepo(remoteUrl);
           if (hubRepo != null) {
             print('Detected Marmelo Hub repository: ${hubRepo.owner}/${hubRepo.repo}');
-            final marmeloMcp = McpClientService.loadConfigs(basePath: projectDir)
-                .where((c) => c.name.toLowerCase() == 'marmelo' || (c.url?.contains('mcp.marmelo.tech') ?? false))
-                .firstOrNull;
+            final marmeloMcp =
+                McpClientService.findMarmeloConfig(basePath: projectDir);
             if (marmeloMcp == null) {
-              print('\x1B[33mMarmelo MCP não configurado. Rode `shepherd mcp connect` para abrir PRs automaticamente.\x1B[0m');
-              print('Revisão: https://hub.marmelo.tech/#/r/${hubRepo.owner}/${hubRepo.repo}/reviews');
+              print('\x1B[33mMarmelo MCP not configured. Run `shepherd hub connect` to open PRs automatically.\x1B[0m');
+              print('Review: https://hub.marmelo.tech/#/r/${hubRepo.owner}/${hubRepo.repo}/reviews');
             } else {
               final res = await McpClientService.callTool(marmeloMcp, 'hub_create_pull_request', {
                 'owner': hubRepo.owner,
@@ -419,7 +418,7 @@ Future<void> runFlowCommand(List<String> arguments) async {
                 final decoded = jsonDecode(res);
                 if (decoded is Map && decoded['number'] != null) {
                   final num = decoded['number'];
-                  print('\x1B[32mPull Request #$num criado no Marmelo Hub!\x1B[0m');
+                  print('\x1B[32mPull Request #$num created on Marmelo Hub!\x1B[0m');
                   print('PR URL: https://hub.marmelo.tech/#/r/${hubRepo.owner}/${hubRepo.repo}/pulls/$num');
                 } else {
                   print('Marmelo Hub PR: $res');

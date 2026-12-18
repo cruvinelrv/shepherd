@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:shepherd/src/tools/data/models/mcp_server_config_model.dart';
 import 'package:shepherd/src/tools/domain/services/mcp_client_service.dart';
+import 'package:shepherd/src/utils/config_utils.dart';
 import 'package:shepherd/src/utils/git_remote_utils.dart';
 import 'package:test/test.dart';
 
@@ -104,5 +105,38 @@ void main() {
     final parsed = GitRemoteHelper.parseHubRepo('https://hub.marmelo.tech/marmelotech/app.git');
     expect(parsed?.owner, 'marmelotech');
     expect(parsed?.repo, 'app');
+
+    final sshParsed = GitRemoteHelper.parseHubRepo('git@hub.marmelo.tech:marmelotech/app.git');
+    expect(sshParsed?.owner, 'marmelotech');
+    expect(sshParsed?.repo, 'app');
+
+    final shortParsed = GitRemoteHelper.parseHubRepo('https://marmelo.tech/marmelotech/marmelo_observer.git');
+    expect(shortParsed?.owner, 'marmelotech');
+    expect(shortParsed?.repo, 'marmelo_observer');
+    expect(
+      GitRemoteHelper.detectRepoType('https://marmelo.tech/marmelotech/marmelo_observer.git'),
+      'hub',
+    );
+  });
+
+  test('getRepoType accepts hub and removeGlobalServer removes marmelo entry', () {
+    final tmp = Directory.systemTemp.createTempSync('shepherd_hub_cfg_');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+
+    final cfgFile = File(p.join(tmp.path, '.shepherd', 'config.yaml'));
+    cfgFile.parent.createSync(recursive: true);
+    cfgFile.writeAsStringSync('repoType: hub\n');
+    expect(getRepoType(projectPath: tmp.path), 'hub');
+
+    const cfg = McpServerConfigModel(
+      id: 'marmelo',
+      name: 'marmelo',
+      transport: 'http',
+      url: 'https://mcp.marmelo.tech/mcp',
+      headers: {'Authorization': 'Bearer mhub_abc'},
+    );
+    McpClientService.saveGlobalServer(cfg, homePath: tmp.path);
+    expect(McpClientService.findMarmeloConfig(basePath: tmp.path, homePath: tmp.path), isNotNull);
+    expect(McpClientService.removeGlobalServer('marmelo', homePath: tmp.path), isTrue);
   });
 }

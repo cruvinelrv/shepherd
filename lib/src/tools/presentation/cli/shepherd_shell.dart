@@ -319,6 +319,7 @@ class ShepherdShell {
         'model',
         'engine',
         'mcp',
+        'hub',
         'menu',
         'help',
         '?',

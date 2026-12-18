@@ -13,10 +13,19 @@ export '../../data/models/ai_config_model.dart';
 typedef AiConfig = AiConfigModel;
 
 class AiConfigService {
-  File _localConfigFile() => File('.shepherd/ai_config.yaml');
+  final Directory? baseDir;
+  final Directory? homeDir;
+
+  AiConfigService({this.baseDir, this.homeDir});
+
+  File _localConfigFile() {
+    final root = baseDir?.path ?? Directory.current.path;
+    return File(p.join(root, '.shepherd', 'ai_config.yaml'));
+  }
 
   File _globalConfigFile() {
-    final home = Platform.environment['HOME'] ??
+    final home = homeDir?.path ??
+        Platform.environment['HOME'] ??
         Platform.environment['USERPROFILE'] ??
         Directory.current.path;
     return File(p.join(home, '.shepherd', 'ai_config.yaml'));
@@ -61,7 +70,10 @@ class AiConfigService {
     }
 
     if (!global) {
-      ensureShepherdGitignoreEntries(['ai_config.yaml']);
+      ensureShepherdGitignoreEntries(
+        ['ai_config.yaml'],
+        basePath: baseDir?.path,
+      );
     }
 
     final model = config is AiConfigModel
@@ -69,11 +81,22 @@ class AiConfigService {
         : AiConfigModel(
             activeProvider: config.activeProvider,
             activeModel: config.activeModel,
+            activeProfile: config.activeProfile,
+            advanced: config.advanced,
+            medium: config.medium,
+            local: config.local,
             providers: config.providers,
+            ragMaxFileKb: config.ragMaxFileKb,
+            telemetry: config.telemetry,
           );
 
     final writer = YamlWriter();
     final yamlString = writer.write(model.toMap());
     file.writeAsStringSync(yamlString);
+    if (!Platform.isWindows) {
+      try {
+        Process.runSync('chmod', ['600', file.path]);
+      } catch (_) {}
+    }
   }
 }

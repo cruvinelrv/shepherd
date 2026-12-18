@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:shepherd/src/ai_client/command_runner.dart';
 import 'package:shepherd/src/ai_client/rpc_client.dart';
+import 'package:shepherd/src/ai_client/terminal_chat.dart';
 import 'package:shepherd/src/ai_client/terminal_render.dart';
 import 'package:test/test.dart';
 
@@ -85,6 +86,47 @@ void main() {
           start: (e, a, {workingDirectory}) async =>
               throw ProcessException(e, a)).run('x', dir.path);
       expect(r.exitCode, 127);
+    });
+
+    test('handles malformed UTF-8 output without crashing', () async {
+      final r = await CommandRunner(write: (_) {})
+          .run(r"printf 'ok-\377\376-end'", dir.path);
+      expect(r.ok, isTrue);
+      expect(r.tail, contains('ok-'));
+      expect(r.tail, contains('-end'));
+    }, skip: !posix);
+  });
+
+  group('TailBuffer', () {
+    test('retains only the last maxChars across many appends', () {
+      final buf = TailBuffer(10);
+      for (var i = 0; i < 100; i++) {
+        buf.add('ab');
+      }
+      buf.add('1234567890');
+      expect(buf.toString(), equals('1234567890'));
+      buf.add('XYZ');
+      expect(buf.toString(), equals('4567890XYZ'));
+    });
+
+    test('handles chunk larger than maxChars', () {
+      final buf = TailBuffer(5);
+      buf.add('hello world 12345');
+      expect(buf.toString(), equals('12345'));
+    });
+  });
+
+  group('partitionCommands', () {
+    test('separates mixed before and after commands preserving order', () {
+      final cmds = [
+        const CommandProposal('1', 'flutter create app', '/w', before: true),
+        const CommandProposal('2', 'flutter test', '/w', before: false),
+        const CommandProposal('3', 'mkdir -p lib/src', '/w', before: true),
+        const CommandProposal('4', 'dart analyze', '/w', before: false),
+      ];
+      final (:before, :after) = partitionCommands(cmds);
+      expect(before.map((c) => c.id), ['1', '3']);
+      expect(after.map((c) => c.id), ['2', '4']);
     });
   });
 

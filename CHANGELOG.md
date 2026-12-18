@@ -1,3 +1,11 @@
+## 0.17.1 - 2026-12-18
+
+### AI Config Security, Persistence & Agent Loop Reliability
+- **Preserve `telemetry`, model `slots`, and `rag_max_file_kb` in `ai_config.yaml`:** Modeled `telemetry` in `AiConfigEntity` / `AiConfigModel`, switched `shepherd ai config` and `--sync` to `copyWith(...)`, and updated `AiConfigService.save()` so editing a provider or syncing models no longer wipes `telemetry: false`, profile slots, or RAG limits.
+- **Global AI config & hardened key handling:** Added `--global` (`-g`) to `shepherd ai config`, enforced `chmod 600` on saved `ai_config.yaml` files (POSIX), and masked API key terminal input (`stdin.echoMode = false`) across all providers including `opencode` and `local_ai`.
+- **Updated model catalog & shell `engine` accuracy:** Refreshed fallback models (`claude-sonnet-5-5`, `gemini-4-carbon`, `gpt-6.3-astra`) and updated `ShepherdShell` `engine` to display the active profile's resolved model instead of hardcoded `gemini-2.5-pro`.
+- **Agent execution stability:** Partitioned mixed `before` and `after` command proposals around file confirmations in `TerminalChat`, replaced unbounded output buffering in `CommandRunner` with a bounded `TailBuffer`, enabled `Utf8Decoder(allowMalformed: true)` in `CommandRunner` and `RpcClient`, and added 15s HTTP timeouts to `TelemetrySyncService`.
+
 ## 0.17.0 - 2026-12-18
 
 ### Marmelo Hub CLI & OAuth 2.1 for Marmelo MCP

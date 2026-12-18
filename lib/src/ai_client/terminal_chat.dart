@@ -120,13 +120,16 @@ class TerminalChat {
       _footer(r, DateTime.now().difference(began));
       final cmds = List<CommandProposal>.of(_renderer.commands);
       _renderer.commands.clear();
-      if (cmds.isNotEmpty && cmds.first.before) {
-        results = await _runCommands(cmds, canPrompt);
+      final (:before, :after) = partitionCommands(cmds);
+      final allResults = <CommandResult>[];
+      if (before.isNotEmpty) {
+        allResults.addAll(await _runCommands(before, canPrompt));
       }
       await _confirmProposals(canPrompt);
-      if (cmds.isNotEmpty && !cmds.first.before) {
-        results = await _runCommands(cmds, canPrompt);
+      if (after.isNotEmpty) {
+        allResults.addAll(await _runCommands(after, canPrompt));
       }
+      results = allResults;
     } on RpcException catch (e) {
       _renderer.endTurn();
       stderr.writeln('\n❌ ${describeRpcError(e)}\n');
@@ -351,6 +354,23 @@ class TerminalChat {
   }
 
   void _help() => print(t('chat.help'));
+}
+
+/// Splits proposed commands into those that must run before file edits and
+/// those that must run after file edits, preserving relative order in each group.
+({List<CommandProposal> before, List<CommandProposal> after}) partitionCommands(
+  List<CommandProposal> cmds,
+) {
+  final before = <CommandProposal>[];
+  final after = <CommandProposal>[];
+  for (final c in cmds) {
+    if (c.before) {
+      before.add(c);
+    } else {
+      after.add(c);
+    }
+  }
+  return (before: before, after: after);
 }
 
 /// Starts the text `/run` sends, to tell it from a question of the user.

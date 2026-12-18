@@ -138,7 +138,7 @@ Future<ModelSwitchOption?> promptOpenCodeModelSelection({
     stdout.writeln(t('opencode.intro'));
     stdout.writeln(t('opencode.get_key'));
     stdout.write(t('opencode.ask_key'));
-    final keyInput = stdin.readLineSync()?.trim();
+    final keyInput = _readSecretLine();
     if (keyInput == null || keyInput.isEmpty) {
       print(t('opencode.cancelled'));
       return null;
@@ -222,7 +222,7 @@ Future<ModelSwitchOption?> promptOpenCodeModelSelection({
 
   if (input.toLowerCase() == 'k' || input.toLowerCase() == 'key') {
     stdout.write(t('opencode.new_key'));
-    final newKey = stdin.readLineSync()?.trim();
+    final newKey = _readSecretLine();
     if (newKey != null && newKey.isNotEmpty) {
       apiKey = newKey;
       if (currentCfg != null) {
@@ -299,4 +299,22 @@ Future<ModelSwitchOption?> promptCloudProviderSelection({
     apiKey: base.apiKey,
     isLocal: false,
   );
+}
+
+String? _readSecretLine() {
+  var echoDisabled = false;
+  try {
+    stdin.echoMode = false;
+    echoDisabled = true;
+  } catch (_) {}
+  try {
+    return stdin.readLineSync()?.trim();
+  } finally {
+    if (echoDisabled) {
+      try {
+        stdin.echoMode = true;
+      } catch (_) {}
+    }
+    print('');
+  }
 }

@@ -9,6 +9,7 @@ import 'shepherd_runner.dart';
 import 'shell_system_command.dart';
 import 'shepherd_shell_views.dart';
 import 'workspace_gate.dart';
+import '../../domain/services/ai_config_service.dart';
 import '../../domain/services/ai_model_catalog_service.dart';
 
 /// Interactive Shell (REPL) for Shepherd CLI.
@@ -139,10 +140,13 @@ class ShepherdShell {
 
       if (command == 'engine') {
         session = ShellSessionModel.loadFromWorkspace();
-        final model = activeTier == 'deep'
-            ? 'gemini-2.5-pro'
-            : (session.aiModel ?? AiModelCatalogService.defaultGeminiModel);
-        final provider = session.aiProvider ?? 'Shepherd Platform';
+        final aiConfig = AiConfigService().load();
+        final slot = aiConfig?.resolveProfileSlot(activeProfile);
+        final model = slot?.model ??
+            session.aiModel ??
+            AiModelCatalogService.defaultGeminiModel;
+        final provider =
+            slot?.provider ?? session.aiProvider ?? 'Shepherd Platform';
         print(
             '\n${AnsiColors.bold}${AnsiColors.brightCyan}${t('shell.engine_title')}${AnsiColors.reset}');
         print(
@@ -151,8 +155,6 @@ class ShepherdShell {
             '${t('shell.engine_model')}${AnsiColors.brightGreen}$model${AnsiColors.reset}');
         print(
             '${t('shell.engine_profile')}${AnsiColors.brightCyan}$activeProfile${AnsiColors.reset} ${t('shell.engine_profile_hint')}');
-        print(
-            '  Tier:     ${AnsiColors.brightYellow}$activeTier${AnsiColors.reset} ${t('shell.engine_tier_hint')}');
         print(
             '${t('shell.engine_mode')}${AnsiColors.brightCyan}$activeMode${AnsiColors.reset} ${t('shell.engine_mode_hint')}\n');
         continue;

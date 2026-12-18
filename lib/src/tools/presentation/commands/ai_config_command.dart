@@ -15,11 +15,13 @@ Future<void> runAiConfigCommand([List<String> args = const []]) async {
         activeModel: AiModelCatalogService.defaultGeminiModel,
       );
 
+  final isGlobal = args.contains('--global') || args.contains('-g');
+
   // Quick flag mode: --sync
   if (args.contains('--sync') || args.contains('-s')) {
     print('${AnsiColors.cyan}${t('cfg.syncing')}${AnsiColors.reset}');
     config = await _syncAllModels(config, catalogService);
-    service.save(config);
+    service.save(config, global: isGlobal);
     print('${AnsiColors.green}${t('cfg.synced')}${AnsiColors.reset}');
     return;
   }
@@ -95,7 +97,7 @@ Future<void> runAiConfigCommand([List<String> args = const []]) async {
 
     if (input == null ||
         const {'0', 'q', 'exit', 'sair', 'salir'}.contains(input)) {
-      service.save(config);
+      service.save(config, global: isGlobal);
       print('${AnsiColors.brightGreen}${t('cfg.saved')}${AnsiColors.reset}');
       break;
     }
@@ -104,6 +106,7 @@ Future<void> runAiConfigCommand([List<String> args = const []]) async {
       config = await _configureModelProfiles(
         config: config,
         service: service,
+        isGlobal: isGlobal,
       );
       continue;
     }
@@ -111,7 +114,7 @@ Future<void> runAiConfigCommand([List<String> args = const []]) async {
     if (input == 's') {
       print('\n${AnsiColors.cyan}${t('cfg.syncing')}${AnsiColors.reset}');
       config = await _syncAllModels(config, catalogService);
-      service.save(config);
+      service.save(config, global: isGlobal);
       print(
           '${AnsiColors.brightGreen}${t('cfg.models_synced')}${AnsiColors.reset}');
       continue;
@@ -129,6 +132,7 @@ Future<void> runAiConfigCommand([List<String> args = const []]) async {
         providerName: pName,
         catalogService: catalogService,
         service: service,
+        isGlobal: isGlobal,
       );
     } else {
       print('${AnsiColors.red}${t('cfg.invalid')}${AnsiColors.reset}');
@@ -142,6 +146,7 @@ Future<AiConfigModel> _configureProvider({
   required String providerName,
   required AiModelCatalogService catalogService,
   required AiConfigService service,
+  bool isGlobal = false,
 }) async {
   print('${AnsiColors.bold}${t('cfg.setup', {
         'name': providerName
@@ -165,7 +170,7 @@ Future<AiConfigModel> _configureProvider({
           ? t('cfg.key_keep', {'key': _maskApiKey(current.apiKey!)})
           : t('cfg.key_opencode'),
     );
-    final keyInput = stdin.readLineSync()?.trim();
+    final keyInput = _readSecretLine();
     if (keyInput != null && keyInput.isNotEmpty) {
       apiKey = keyInput;
     }
@@ -206,7 +211,7 @@ Future<AiConfigModel> _configureProvider({
             ? t('cfg.key_local_keep', {'key': _maskApiKey(current.apiKey!)})
             : t('cfg.key_local_new'),
       );
-      final keyInput = stdin.readLineSync()?.trim();
+      final keyInput = _readSecretLine();
       if (keyInput != null && keyInput.isNotEmpty) {
         apiKey = keyInput;
       }
@@ -218,20 +223,7 @@ Future<AiConfigModel> _configureProvider({
           : 'API Key: ',
     );
 
-    bool echoDisabled = false;
-    try {
-      stdin.echoMode = false;
-      echoDisabled = true;
-    } catch (_) {}
-
-    final keyInput = stdin.readLineSync()?.trim();
-
-    if (echoDisabled) {
-      try {
-        stdin.echoMode = true;
-      } catch (_) {}
-    }
-    print('');
+    final keyInput = _readSecretLine();
 
     if (keyInput != null && keyInput.isNotEmpty) {
       apiKey = keyInput;
@@ -330,13 +322,13 @@ Future<AiConfigModel> _configureProvider({
   final updatedMap = Map<String, AiProviderConfigEntity>.from(config.providers);
   updatedMap[providerId] = updatedProvider;
 
-  final newConfig = AiConfigModel(
+  final newConfig = config.copyWith(
     activeProvider: shouldBeActive ? providerId : config.activeProvider,
     activeModel: shouldBeActive ? selectedModel : config.activeModel,
     providers: updatedMap,
   );
 
-  service.save(newConfig);
+  service.save(newConfig, global: isGlobal);
   print('${AnsiColors.brightGreen}${t('cfg.provider_done', {
         'name': providerName
       })}${AnsiColors.reset}');
@@ -379,11 +371,27 @@ Future<AiConfigModel> _syncAllModels(
     );
   }
 
-  return AiConfigModel(
-    activeProvider: config.activeProvider,
-    activeModel: config.activeModel,
+  return config.copyWith(
     providers: updatedProviders,
   );
+}
+
+String? _readSecretLine() {
+  var echoDisabled = false;
+  try {
+    stdin.echoMode = false;
+    echoDisabled = true;
+  } catch (_) {}
+  try {
+    return stdin.readLineSync()?.trim();
+  } finally {
+    if (echoDisabled) {
+      try {
+        stdin.echoMode = true;
+      } catch (_) {}
+    }
+    print('');
+  }
 }
 
 String _maskApiKey(String apiKey) {
@@ -394,6 +402,7 @@ String _maskApiKey(String apiKey) {
 Future<AiConfigModel> _configureModelProfiles({
   required AiConfigModel config,
   required AiConfigService service,
+  bool isGlobal = false,
 }) async {
   while (true) {
     final adv = config.resolveProfileSlot('advanced');
@@ -445,16 +454,12 @@ Future<AiConfigModel> _configureModelProfiles({
       }
 
       final activeSlot = config.resolveProfileSlot(newDef);
-      config = AiConfigModel(
+      config = config.copyWith(
         activeProvider: activeSlot.provider,
         activeModel: activeSlot.model,
         activeProfile: newDef,
-        advanced: config.advanced,
-        medium: config.medium,
-        local: config.local,
-        providers: config.providers,
       );
-      service.save(config);
+      service.save(config, global: isGlobal);
       print('${AnsiColors.brightGreen}${t('prof.default_changed', {
             'profile': newDef
           })}${AnsiColors.reset}');
@@ -521,19 +526,17 @@ Future<AiConfigModel> _configureModelProfiles({
 
       final newSlot =
           AiModelSlotModel(provider: chosenProvider, model: chosenModel);
-      config = AiConfigModel(
+      config = config.copyWith(
         activeProvider: config.activeProfile == slotKey
             ? chosenProvider
             : config.activeProvider,
         activeModel:
             config.activeProfile == slotKey ? chosenModel : config.activeModel,
-        activeProfile: config.activeProfile,
         advanced: slotKey == 'advanced' ? newSlot : config.advanced,
         medium: slotKey == 'medium' ? newSlot : config.medium,
         local: slotKey == 'local' ? newSlot : config.local,
-        providers: config.providers,
       );
-      service.save(config);
+      service.save(config, global: isGlobal);
       print('${AnsiColors.brightGreen}${t('prof.slot_done', {
             'slot': slotName,
             'provider': chosenProvider,

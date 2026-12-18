@@ -39,7 +39,9 @@ ArgParser createAiParser() {
     ..addFlag('update-engine', negatable: false, help: t('help.update_engine'));
   parser
       .addCommand('config')
-      .addFlag('sync', abbr: 's', negatable: false, help: t('help.config_sync'));
+      ..addFlag('sync', abbr: 's', negatable: false, help: t('help.config_sync'))
+      ..addFlag('global',
+          abbr: 'g', negatable: false, help: t('help.config_global'));
   for (final name in ['model', 'modelo', 'change-model']) {
     parser.addCommand(name);
   }

@@ -42,7 +42,9 @@ class RpcClient {
         .transform(utf8.decoder)
         .transform(const LineSplitter())
         .listen(_onLine, onDone: _onClosed);
-    _process.stderr.transform(utf8.decoder).listen(stderr.write);
+    _process.stderr
+        .transform(const Utf8Decoder(allowMalformed: true))
+        .listen(stderr.write);
     exitCode = _process.exitCode;
   }
 

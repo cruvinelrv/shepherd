@@ -8,6 +8,12 @@ class AiModelCatalogService {
   /// older ones to new accounts, so this is the one place to bump.
   static const String defaultGeminiModel = 'gemini-3.8-flash';
 
+  /// Default advanced Gemini model for the `advanced` profile fallback.
+  static const String defaultGeminiProModel = 'gemini-4-carbon';
+
+  /// Default Anthropic model when nothing was chosen.
+  static const String defaultAnthropicModel = 'claude-sonnet-5-5';
+
   /// A tip for the user when a provider says the chosen model is gone, or null
   /// when the error is about something else.
   static String? unavailableModelHint(Object error) {
@@ -23,24 +29,26 @@ class AiModelCatalogService {
   static const Map<String, List<String>> defaultModels = {
     'gemini': [
       'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+      'gemini-4-carbon',
+      'gemini-3.5-flash-lite',
       'gemini-2.5-flash',
-      'gemini-2.5-pro',
-      'gemini-2.0-flash',
     ],
     'openai': [
+      'gpt-6.2-sol',
+      'gpt-6.3-astra',
+      'gpt-6-luna',
       'gpt-4o',
       'gpt-4o-mini',
       'o3-mini',
-      'o1',
-      'gpt-4-turbo',
     ],
     'anthropic': [
+      'claude-sonnet-5-5',
+      'claude-opus-5-5',
+      'claude-haiku-5-5',
       'claude-sonnet-5',
       'claude-sonnet-4-6',
       'claude-opus-4-6',
-      'claude-3-7-sonnet',
-      'claude-3-5-sonnet',
-      'claude-3-5-haiku',
     ],
     'ollama': [
       'qwen2.5-coder:14b',
@@ -134,6 +142,7 @@ class AiModelCatalogService {
             if (id.startsWith('gpt-') ||
                 id.startsWith('o1') ||
                 id.startsWith('o3') ||
+                id.startsWith('o4') ||
                 id.startsWith('chatgpt-')) {
               models.add(id);
             }

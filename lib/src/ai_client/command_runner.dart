@@ -66,16 +66,20 @@ class CommandRunner {
     } catch (e) {
       return CommandResult(command, 127, '$e');
     }
-    final tail = StringBuffer();
+    final tail = TailBuffer(tailChars);
     void keep(String s) {
       write(s);
-      tail.write(s);
+      tail.add(s);
     }
 
     unawaited(process.stdin.close().catchError((_) {}));
     final pumps = [
-      process.stdout.transform(utf8.decoder).forEach(keep),
-      process.stderr.transform(utf8.decoder).forEach(keep),
+      process.stdout
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .forEach(keep),
+      process.stderr
+          .transform(const Utf8Decoder(allowMalformed: true))
+          .forEach(keep),
     ];
     var timedOut = false;
     var interrupted = false;
@@ -95,16 +99,39 @@ class CommandRunner {
     await Future.wait(pumps)
         .timeout(const Duration(seconds: 2))
         .catchError((_) => <void>[]);
-    final all = tail.toString();
     return CommandResult(
       command,
       code,
-      all.length > tailChars ? all.substring(all.length - tailChars) : all,
+      tail.toString(),
       timedOut: timedOut,
       interrupted: interrupted,
       took: DateTime.now().difference(began),
     );
   }
+}
+
+/// Keeps only the last [maxChars] appended without growing unboundedly in memory.
+class TailBuffer {
+  final int maxChars;
+  String _buf = '';
+
+  TailBuffer(this.maxChars);
+
+  void add(String chunk) {
+    if (maxChars <= 0 || chunk.isEmpty) return;
+    if (chunk.length >= maxChars) {
+      _buf = chunk.substring(chunk.length - maxChars);
+      return;
+    }
+    _buf = '$_buf$chunk';
+    if (_buf.length > maxChars * 2) {
+      _buf = _buf.substring(_buf.length - maxChars);
+    }
+  }
+
+  @override
+  String toString() =>
+      _buf.length > maxChars ? _buf.substring(_buf.length - maxChars) : _buf;
 }
 
 /// Stops [pid] and everything it started: the shell that runs a command is not the

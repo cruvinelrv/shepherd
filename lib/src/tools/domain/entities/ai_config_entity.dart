@@ -64,6 +64,9 @@ class AiConfigEntity {
   /// Largest file (in KB) the RAG indexer reads; null = built-in default.
   final int? ragMaxFileKb;
 
+  /// Usage telemetry toggle (`telemetry: false` disables reporting); null = default on.
+  final bool? telemetry;
+
   const AiConfigEntity({
     required this.activeProvider,
     required this.activeModel,
@@ -73,6 +76,7 @@ class AiConfigEntity {
     this.local,
     this.providers = const {},
     this.ragMaxFileKb,
+    this.telemetry,
   });
 
   // Getters for backwards compatibility
@@ -98,10 +102,10 @@ class AiConfigEntity {
                   ? 'anthropic'
                   : (providers.containsKey('openai') ? 'openai' : 'gemini'),
               model: providers.containsKey('anthropic')
-                  ? 'claude-3-7-sonnet'
+                  ? AiModelCatalogService.defaultAnthropicModel
                   : (providers.containsKey('openai')
-                      ? 'gpt-4o'
-                      : 'gemini-2.5-pro'),
+                      ? 'gpt-6.3-astra'
+                      : AiModelCatalogService.defaultGeminiProModel),
             );
       case 'local':
         return local ??
@@ -135,6 +139,7 @@ class AiConfigEntity {
     AiModelSlotEntity? local,
     Map<String, AiProviderConfigEntity>? providers,
     int? ragMaxFileKb,
+    bool? telemetry,
   }) {
     return AiConfigEntity(
       activeProvider: activeProvider ?? this.activeProvider,
@@ -145,6 +150,7 @@ class AiConfigEntity {
       local: local ?? this.local,
       providers: providers ?? this.providers,
       ragMaxFileKb: ragMaxFileKb ?? this.ragMaxFileKb,
+      telemetry: telemetry ?? this.telemetry,
     );
   }
 }

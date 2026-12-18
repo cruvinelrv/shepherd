@@ -52,8 +52,10 @@ const Map<String, String> enAi2 = {
   'help.engine_path': 'Show where the AI engine is (installing it if missing).',
   'help.update_engine': 'Look for a new version of the AI engine now.',
   'help.config_sync': 'Sync the online model catalog.',
+  'help.config_global':
+      'Save AI configuration globally (~/.shepherd/ai_config.yaml).',
   'launcher.usage':
-      'Usage: shepherd ai ["your question"] [-m model] [-p provider] [--plan|--auto] [--projects a,b] [-f file]\n     shepherd ai config [--sync]\n     shepherd ai model [model_name]\n     shepherd ai --engine-path | --update-engine',
+      'Usage: shepherd ai ["your question"] [-m model] [-p provider] [--plan|--auto] [--projects a,b] [-f file]\n     shepherd ai config [--sync] [--global]\n     shepherd ai model [model_name]\n     shepherd ai --engine-path | --update-engine',
   'launcher.bad_args': '❌ Error: {e}\n{usage}',
   'launcher.login_required': '❌ Sign in to use Shepherd AI: `shepherd login`.',
   'launcher.file_not_found': '⚠️  File not found: {path}',

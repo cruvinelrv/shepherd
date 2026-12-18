@@ -53,7 +53,7 @@ class AiProviderConfigModel extends AiProviderConfigEntity {
       case 'openai':
         return 'gpt-4o';
       case 'anthropic':
-        return 'claude-sonnet-5';
+        return AiModelCatalogService.defaultAnthropicModel;
       case 'opencode':
         return 'qwen3.8-max';
       case 'ollama':
@@ -94,6 +94,7 @@ class AiConfigModel extends AiConfigEntity {
     super.local,
     super.providers = const {},
     super.ragMaxFileKb,
+    super.telemetry,
   });
 
   /// Compatibility constructor for code that instantiated AiConfig(provider: ..., model: ..., apiKey: ...)
@@ -101,10 +102,12 @@ class AiConfigModel extends AiConfigEntity {
     required String provider,
     required String model,
     required String apiKey,
+    bool? telemetry,
   }) {
     return AiConfigModel(
       activeProvider: provider,
       activeModel: model,
+      telemetry: telemetry,
       providers: {
         provider: AiProviderConfigModel(
           id: provider,
@@ -182,6 +185,7 @@ class AiConfigModel extends AiConfigEntity {
         local: local,
         providers: providersMap,
         ragMaxFileKb: int.tryParse(map['rag_max_file_kb']?.toString() ?? ''),
+        telemetry: map['telemetry'] is bool ? map['telemetry'] as bool : null,
       );
     }
 
@@ -196,6 +200,7 @@ class AiConfigModel extends AiConfigEntity {
       provider: provider,
       model: model,
       apiKey: apiKey,
+      telemetry: map['telemetry'] is bool ? map['telemetry'] as bool : null,
     );
   }
 
@@ -239,6 +244,7 @@ class AiConfigModel extends AiConfigEntity {
       'active_profile': activeProfile,
       if (slotsData.isNotEmpty) 'slots': slotsData,
       if (ragMaxFileKb != null) 'rag_max_file_kb': ragMaxFileKb,
+      if (telemetry != null) 'telemetry': telemetry,
       'providers': providersData,
     };
   }
@@ -253,6 +259,7 @@ class AiConfigModel extends AiConfigEntity {
     AiModelSlotEntity? local,
     Map<String, AiProviderConfigEntity>? providers,
     int? ragMaxFileKb,
+    bool? telemetry,
   }) {
     return AiConfigModel(
       activeProvider: activeProvider ?? this.activeProvider,
@@ -263,6 +270,7 @@ class AiConfigModel extends AiConfigEntity {
       local: local ?? this.local,
       providers: providers ?? this.providers,
       ragMaxFileKb: ragMaxFileKb ?? this.ragMaxFileKb,
+      telemetry: telemetry ?? this.telemetry,
     );
   }
 }

@@ -90,7 +90,7 @@ class TelemetrySyncService {
             }
           }
         }),
-      );
+      ).timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
@@ -160,7 +160,7 @@ class TelemetrySyncService {
           'query': query,
           'variables': {'apiKey': apiKey}
         }),
-      );
+      ).timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);
@@ -212,7 +212,7 @@ class TelemetrySyncService {
           if (corpId != null) 'X-Corporation-Id': corpId,
         },
         body: jsonEncode({'query': projectsQuery}),
-      );
+      ).timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final body = jsonDecode(response.body);

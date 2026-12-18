@@ -54,8 +54,10 @@ const Map<String, String> esAi2 = {
       'Muestra dónde está el motor de IA (instalándolo si falta).',
   'help.update_engine': 'Busca ahora una versión nueva del motor de IA.',
   'help.config_sync': 'Sincroniza el catálogo de modelos en línea.',
+  'help.config_global':
+      'Guarda la configuración de IA globalmente (~/.shepherd/ai_config.yaml).',
   'launcher.usage':
-      'Uso: shepherd ai ["tu pregunta"] [-m modelo] [-p proveedor] [--plan|--auto] [--projects a,b] [-f archivo]\n     shepherd ai config [--sync]\n     shepherd ai model [nombre_del_modelo]\n     shepherd ai --engine-path | --update-engine',
+      'Uso: shepherd ai ["tu pregunta"] [-m modelo] [-p proveedor] [--plan|--auto] [--projects a,b] [-f archivo]\n     shepherd ai config [--sync] [--global]\n     shepherd ai model [nombre_del_modelo]\n     shepherd ai --engine-path | --update-engine',
   'launcher.bad_args': '❌ Error: {e}\n{usage}',
   'launcher.login_required':
       '❌ Inicia sesión para usar Shepherd AI: `shepherd login`.',

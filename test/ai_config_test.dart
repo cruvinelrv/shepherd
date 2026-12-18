@@ -1,7 +1,8 @@
+import 'dart:io';
 import 'package:test/test.dart';
 import 'package:yaml/yaml.dart';
 import 'package:yaml_writer/yaml_writer.dart';
-import 'package:shepherd/src/tools/data/models/ai_config_model.dart';
+import 'package:shepherd/src/tools/domain/services/ai_config_service.dart';
 import 'package:shepherd/src/tools/domain/services/ai_model_catalog_service.dart';
 import 'package:shepherd/src/tools/domain/services/ollama_url_helper.dart';
 
@@ -212,6 +213,130 @@ providers:
       expect(loaded.providers['opencode']?.apiKey, equals('opencode-key-test'));
       expect(loaded.providers['opencode']?.baseUrl,
           equals('https://opencode.ai/zen/v1'));
+    });
+  });
+
+  group('AiConfig persistence, privacy & security', () {
+    test('preserves telemetry: false, rag_max_file_kb, and slots across saves',
+        () {
+      final tmpWs = Directory.systemTemp.createTempSync('shepherd_ai_ws_');
+      final tmpHome = Directory.systemTemp.createTempSync('shepherd_ai_home_');
+      addTearDown(() {
+        tmpWs.deleteSync(recursive: true);
+        tmpHome.deleteSync(recursive: true);
+      });
+
+      const yamlStr = '''
+active_provider: gemini
+active_model: gemini-3.8-flash
+active_profile: advanced
+rag_max_file_kb: 512
+telemetry: false
+slots:
+  advanced:
+    provider: anthropic
+    model: claude-sonnet-5-5
+  medium:
+    provider: gemini
+    model: gemini-3.8-flash
+providers:
+  gemini:
+    apiKey: test-key
+    default_model: gemini-3.8-flash
+''';
+      final parsed = AiConfigModel.fromYaml(loadYaml(yamlStr));
+      expect(parsed.telemetry, isFalse);
+      expect(parsed.ragMaxFileKb, equals(512));
+      expect(parsed.activeProfile, equals('advanced'));
+
+      // Copy and save via plain AiConfigEntity to ensure no fields are dropped.
+      final service = AiConfigService(baseDir: tmpWs, homeDir: tmpHome);
+      final entity = AiConfigEntity(
+        activeProvider: parsed.activeProvider,
+        activeModel: parsed.activeModel,
+        activeProfile: parsed.activeProfile,
+        advanced: parsed.advanced,
+        medium: parsed.medium,
+        local: parsed.local,
+        providers: parsed.providers,
+        ragMaxFileKb: parsed.ragMaxFileKb,
+        telemetry: parsed.telemetry,
+      );
+      service.save(entity);
+
+      final reloaded = service.load(checkGlobal: false);
+      expect(reloaded, isNotNull);
+      expect(reloaded!.telemetry, isFalse);
+      expect(reloaded.ragMaxFileKb, equals(512));
+      expect(reloaded.activeProfile, equals('advanced'));
+      expect(reloaded.advanced?.model, equals('claude-sonnet-5-5'));
+      expect(reloaded.medium?.model, equals('gemini-3.8-flash'));
+
+      if (!Platform.isWindows) {
+        final mode =
+            File('${tmpWs.path}/.shepherd/ai_config.yaml').statSync().mode &
+                0x1FF;
+        expect(mode, equals(0x180), reason: 'must be chmod 600');
+      }
+    });
+
+    test('saves globally with chmod 600 and falls back to global on load', () {
+      final tmpWs = Directory.systemTemp.createTempSync('shepherd_ai_ws2_');
+      final tmpHome = Directory.systemTemp.createTempSync('shepherd_ai_home2_');
+      addTearDown(() {
+        tmpWs.deleteSync(recursive: true);
+        tmpHome.deleteSync(recursive: true);
+      });
+
+      final service = AiConfigService(baseDir: tmpWs, homeDir: tmpHome);
+      service.save(
+        const AiConfigModel(
+          activeProvider: 'gemini',
+          activeModel: 'gemini-3.8-flash',
+          telemetry: false,
+        ),
+        global: true,
+      );
+
+      final globalFile = File('${tmpHome.path}/.shepherd/ai_config.yaml');
+      expect(globalFile.existsSync(), isTrue);
+      expect(File('${tmpWs.path}/.shepherd/ai_config.yaml').existsSync(),
+          isFalse);
+
+      final loaded = service.load();
+      expect(loaded?.activeModel, equals('gemini-3.8-flash'));
+      expect(loaded?.telemetry, isFalse);
+
+      if (!Platform.isWindows) {
+        final mode = globalFile.statSync().mode & 0x1FF;
+        expect(mode, equals(0x180));
+      }
+    });
+
+    test('advanced profile fallback uses modern models', () {
+      const geminiOnly = AiConfigModel(
+        activeProvider: 'gemini',
+        activeModel: 'gemini-3.8-flash',
+      );
+      expect(
+        geminiOnly.resolveProfileSlot('advanced').model,
+        equals(AiModelCatalogService.defaultGeminiProModel),
+      );
+
+      const withAnthropic = AiConfigModel(
+        activeProvider: 'gemini',
+        activeModel: 'gemini-3.8-flash',
+        providers: {
+          'anthropic': AiProviderConfigModel(
+            id: 'anthropic',
+            defaultModel: 'claude-sonnet-5-5',
+          ),
+        },
+      );
+      expect(
+        withAnthropic.resolveProfileSlot('advanced').model,
+        equals(AiModelCatalogService.defaultAnthropicModel),
+      );
     });
   });
 }

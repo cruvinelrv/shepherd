@@ -35,7 +35,7 @@ Add to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  shepherd: ^0.15.4
+  shepherd: ^0.17.0
 ```
 
 ## Contributing & Architecture
@@ -200,7 +200,7 @@ Runs the full deploy workflow depending on the branch:
 
 1.  **Version Bump**: Prompts to bump the version (patch, minor, major).
 2.  **Changelog**: Generates the final changelog for the version.
-3.  **Pull Request**: Automatically opens a PR integrated with **GitHub CLI** and **Azure CLI**.
+3.  **Pull Request**: Automatically opens a PR integrated with **Marmelo Hub (via Marmelo MCP)**, **GitHub CLI**, and **Azure CLI**.
 
 > **Branch Strategy**:
 > -   **develop**: Default working branch.
@@ -217,7 +217,7 @@ Runs the automated release flow locally on the principal branch (e.g., `main`):
 2.  **Version Bump**: Prompts to bump the version (patch, minor, major) or keeps the current version.
 3.  **Release Branch**: Creates and switches to a dedicated local branch `release/vX.Y.Z` and updates `pubspec.yaml` (root or microfrontends).
 4.  **Changelog**: Automatically updates `CHANGELOG.md` and archives history locally.
-5.  **Push & Pull Request**: Commits the changes, pushes the release branch, and opens a Pull Request on GitHub using the GitHub CLI (`gh`).
+5.  **Push & Pull Request**: Commits the changes, pushes the release branch, and opens a Pull Request on **Marmelo Hub** (via Marmelo MCP), **GitHub** (`gh`), or **Azure DevOps** (`az`).
 6.  **Switchback**: Automatically returns you to the principal branch, keeping the local workspace clean.
 
 ---
@@ -290,6 +290,41 @@ The AI does not run inside this command: `shepherd ai` signs you in, installs th
 - **Login is required** for the AI, even with a local model: run `shepherd login` first. The engine checks the session with the Shepherd Union about once a day and keeps working for up to 7 days without a connection.
 - **Your code stays on your machine.** With a local model (Ollama) or your own API key, the only network traffic is to the provider you chose, plus the login check. The engine reads the workspace (`.shepherd/workspace.yaml` projects, the company Wiki, `.shepherd/SHEPHERD.md`, skills and specs) locally.
 - **Usage numbers** (provider, model, token counts, duration) are reported to your company's Shepherd account so it can see how the AI is used. Prompts, answers, file names and code are never sent. Turn it off with `telemetry: false` in `.shepherd/ai_config.yaml`.
+
+---
+
+## 5. Marmelo Hub & Marmelo MCP
+
+Connect Shepherd CLI directly to **Marmelo MCP** (`https://mcp.marmelo.tech/mcp`) using OAuth 2.1 (PKCE in the browser with automatic token refresh) or a Marmelo Hub token (`mhub_...`):
+
+```sh
+# Connect via OAuth 2.1 in the browser (saves credentials with 0600 permissions)
+shepherd hub connect
+
+# Or connect using a Marmelo Hub token
+shepherd hub connect --token mhub_...
+
+# Check connected account and available MCP tools
+shepherd hub whoami
+shepherd mcp status
+
+# Manage Marmelo Hub repositories, PRs, Actions, and deploy detection
+shepherd hub repos --owner marmelotech
+shepherd hub info
+shepherd hub create my_app --owner marmelotech --init-remote
+shepherd hub prs
+shepherd hub pr create --title "feat: new screen" --base main
+shepherd hub pr view 12
+shepherd hub runs
+shepherd hub logs <run_id> <job>
+shepherd hub checks
+shepherd hub deploy-detect
+
+# Disconnect and remove saved OAuth credentials
+shepherd hub disconnect
+```
+
+`shepherd init --repo hub`, `shepherd flow`, and `shepherd deploy` also detect Marmelo Hub remotes (`https://hub.marmelo.tech/...`, `https://marmelo.tech/...`, `git@hub.marmelo.tech:...`) automatically and create repositories and Pull Requests through Marmelo MCP.
 
 ---
 

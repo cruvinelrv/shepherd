@@ -1,3 +1,10 @@
+## 0.17.0 - 2026-12-18
+
+### Marmelo Hub CLI & OAuth 2.1 for Marmelo MCP
+- **OAuth 2.1 (PKCE + Auto-Refresh) in `shepherd mcp connect` / `shepherd hub connect`:** Connects directly to `https://mcp.marmelo.tech/mcp` via Dynamic Client Registration (`/oauth/register`) and loopback PKCE (`S256`) browser login with Marmelo SSO, storing `~/.shepherd/mcp.json` and `~/.shepherd/mcp_oauth.json` with `0600` permissions and automatically refreshing expired tokens on `401`. Also supports `--token mhub_...`, `MARMELO_MCP_TOKEN`, and `shepherd mcp disconnect`.
+- **New `shepherd hub` command (backed by Marmelo MCP):** Full Marmelo Hub workflow directly from the CLI and interactive shell: `connect`, `disconnect`, `whoami`, `repos`, `info`, `create` (`--init-remote`), `prs`, `pr create`, `pr view`, `runs`, `run`, `logs`, `checks`, `workflows`, and `deploy-detect`.
+- **Marmelo Hub in `shepherd deploy`, `shepherd config`, `shepherd flow`, and `shepherd init`:** Fixed `getRepoType()` and `shepherd config` to accept `repoType: hub`, added Marmelo Hub PR creation in `shepherd deploy`, expanded `GitRemoteHelper.parseHubRepo` to support `https://hub.marmelo.tech/...`, `https://marmelo.tech/...`, and SSH `git@hub.marmelo.tech:...`, and added `image` content block handling in `McpClientService`.
+
 ## 0.16.0 - 2026-11-24
 
 ### Marmelo MCP & Marmelo Hub Integration

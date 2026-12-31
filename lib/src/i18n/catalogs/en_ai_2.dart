@@ -13,13 +13,12 @@ const Map<String, String> enAi2 = {
       '❌ Option or model not recognized. Type "/model" to see the list.',
   'chat.model_changed': '✅ Model changed to: {model} ({provider})',
   'chat.help':
-      '  /plan | /auto | /fast       change the mode (text after it is asked right away)\n  /run [auto]                 carry out the plan: files (you confirm) and terminal commands (you confirm each)\n  /model [name]               switch the model or the provider\n  /projects a,b               limit the context and the files to these projects\n  /mcp [connect]              list or connect MCP servers\n  /exit                       quit (also exit)\nCtrl+C during an answer stops only the answer.',
+      '  /plan | /auto | /fast       change the mode (text after it is asked right away)\n  /run [auto]                 carry out the plan: files (you confirm) and terminal commands (you confirm each)\n  /model [name]               switch the model or the provider\n  /projects a,b               limit the context and the files to these projects\n  /mcp [connect]              list or connect MCP servers\n  /permissions [revoke x]     what was allowed for good\n  /exit                       quit (also exit)\nCtrl+C during an answer stops only the answer.',
   'chat.hint_full':
       '/plan only plan · /run carry out the plan · /auto write now · /fast ask first · /model · /projects · /mcp · /help · exit',
   'chat.hint_short':
       '/plan /run /auto /fast /model /projects /mcp /help exit',
-  'chat.mcp_note':
-      'Note: the AI in this chat does not use MCP tools yet.',
+  'chat.mcp_note': 'The AI can use these servers; the list is read when the chat opens.',
   'chat.help_mode_cmd': '/mode [fast|plan|auto]',
   'installer.env_missing': '{env} points to a file that does not exist: {path}',
   'installer.download_failed':
@@ -117,4 +116,13 @@ const Map<String, String> enAi2 = {
       '  [u] 🌐 Change the Ollama IP / URL on the network (current: {url})',
   'ollama.choose':
       'Pick a model [1-{n}], [u] for IP/URL (Enter to keep "{model}"): ',
+  'tool.proposed': 'The AI wants to run',
+  'tool.ask_remember': '[y] only this time, [a] always allow this action, [N] no: ',
+  'tool.ask': 'Run it? [y/N]: ',
+  'tool.no_terminal': '⚠️  {name} needs your confirmation and there is no terminal: not run.',
+  'tool.none_allowed': 'Nothing is allowed for good: every change asks.',
+  'tool.allowed': 'Allowed for good (/permissions revoke <name>):',
+  'help.tools': 'Let the AI use the MCP tools (--no-tools turns it off).',
+  'help.hub_owner': 'Marmelo Hub owner the AI stays in (default: the owner of this folder\'s Hub remote).',
+  'chat.mcp_no_tools': 'Note: the AI of this chat does not use the MCP tools.',
 };

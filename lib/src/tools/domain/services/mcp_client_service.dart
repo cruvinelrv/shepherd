@@ -596,7 +596,8 @@ class McpClientService {
                 }
               }
             }
-            return buffer.toString().trim();
+            final text = buffer.toString().trim();
+            return result['isError'] == true ? 'MCP error: $text' : text;
           }
           return jsonEncode(result);
         }

@@ -252,6 +252,8 @@ Faça perguntas sobre seu projeto (ou sobre todo o workspace multi-repo) direto 
 ### Configuração
 `marmelo` é um atalho para o mesmo agente: `marmelo`, `marmelo "o que este projeto faz?"`, `marmelo mcp connect`. No chat, `/mcp` lista os servidores MCP e `/exit` sai.
 
+A IA do chat usa os servidores MCP configurados em `~/.shepherd` (Marmelo Hub, Agenda, Drive, Observer e outros). Ela pergunta antes de alterar qualquer coisa (só desta vez, sempre para essa ação, ou não); cancelar, apagar, enviar a outras pessoas e rodar comandos perguntam sempre. `/permissions` lista e revoga o que foi liberado, `--no-tools` desliga as ferramentas e, num repositório do Marmelo Hub, as ferramentas do Hub ficam no dono desse repositório (`--hub-owner` troca). Servidores da pasta `.shepherd/` de um projeto não são abertos pelo chat.
+
 ```sh
 # Requer uma sessão ativa
 shepherd login

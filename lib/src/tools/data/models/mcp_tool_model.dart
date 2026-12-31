@@ -7,6 +7,8 @@ class McpToolModel extends McpToolEntity {
     required super.name,
     super.description,
     super.inputSchema = const {},
+    super.readOnly,
+    super.destructive,
   });
 
   factory McpToolModel.fromJson(String serverName, Map<String, dynamic> json) {
@@ -17,7 +19,10 @@ class McpToolModel extends McpToolEntity {
             ? Map<String, dynamic>.from(rawSchema)
             : <String, dynamic>{});
 
+    final hints = json['annotations'] is Map ? json['annotations'] as Map : const {};
     return McpToolModel(
+      readOnly: hints['readOnlyHint'] == true,
+      destructive: hints['destructiveHint'] == true,
       serverName: serverName,
       name: json['name']?.toString() ?? '',
       description: json['description']?.toString(),

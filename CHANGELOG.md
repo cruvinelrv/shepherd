@@ -1,6 +1,5 @@
 ## 0.18.0 - 2026-12-31
-- `shepherd ai` / `marmelo`: the AI can use the MCP servers of `~/.shepherd` (Marmelo Hub, Agenda, Drive, Observer and others). A change is confirmed first (once, always or no); cancelling, deleting, reaching other people and running commands always ask. `/permissions` lists and revokes, `--no-tools` turns it off, `--hub-owner` keeps the Hub to one workspace owner. Needs an AI engine with tool support.
-
+- `shepherd ai` / `marmelo`: the AI can use the MCP servers of `~/.shepherd` (Marmelo Hub, Agenda, Drive, Observer and others). A change is confirmed first (once, always or no); cancelling, deleting, reaching other people and running commands always ask. `/permissions` lists and revokes, `--no-tools` turns it off, `--hub-owner` keeps the Hub to one workspace owner. Needs AI engine 0.4.0, which the CLI now installs by itself.
 - **`marmelo` command:** a short way to the agent, the same chat as `shepherd ai` under the name Marmelo (`marmelo login` and `marmelo mcp` too). `shepherd ai` is unchanged.
 - **Chat commands:** `/mcp` (list or connect MCP servers), `/exit` and `/quit`.
 

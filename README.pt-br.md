@@ -34,7 +34,7 @@ Adicione ao seu `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  shepherd: ^0.17.0
+  shepherd: ^0.18.0
 ```
 
 ## Contribuindo & Arquitetura

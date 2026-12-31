@@ -13,11 +13,12 @@ const Map<String, String> esAi2 = {
       '❌ Opción o modelo no reconocido. Escribe "/model" para ver la lista.',
   'chat.model_changed': '✅ Modelo cambiado a: {model} ({provider})',
   'chat.help':
-      '  /plan | /auto | /fast       cambia el modo (con texto después, pregunta de una vez)\n  /ejecutar [auto]            ejecuta el plan: archivos (tú confirmas) y comandos de terminal (confirmas cada uno)\n  /model [nombre]             cambia el modelo o el proveedor\n  /projects a,b               limita el contexto y los archivos a estos proyectos\n  salir                       termina\nCtrl+C durante una respuesta interrumpe solo la respuesta.',
+      '  /plan | /auto | /fast       cambia el modo (con texto después, pregunta de una vez)\n  /ejecutar [auto]            ejecuta el plan: archivos (tú confirmas) y comandos de terminal (confirmas cada uno)\n  /model [nombre]             cambia el modelo o el proveedor\n  /projects a,b               limita el contexto y los archivos a estos proyectos\n  /mcp [connect]              lista o conecta servidores MCP\n  /permissions [revoke x]     lo que se permitió\n  /exit                       termina (o salir)\nCtrl+C durante una respuesta interrumpe solo la respuesta.',
   'chat.hint_full':
-      '/plan solo planifica · /ejecutar ejecuta el plan · /auto escribe ya · /fast pregunta antes · /model · /projects · /help · salir',
+      '/plan solo planifica · /ejecutar ejecuta el plan · /auto escribe ya · /fast pregunta antes · /model · /projects · /mcp · /help · salir',
   'chat.hint_short':
-      '/plan /ejecutar /auto /fast · /model · /projects · /help · salir',
+      '/plan /ejecutar /auto /fast /model /projects /mcp salir',
+  'chat.mcp_note': 'La IA puede usar estos servidores; la lista se lee al abrir el chat.',
   'chat.help_mode_cmd': '/mode [fast|plan|auto]',
   'installer.env_missing': '{env} apunta a un archivo que no existe: {path}',
   'installer.download_failed':
@@ -119,4 +120,13 @@ const Map<String, String> esAi2 = {
       '  [u] 🌐 Cambiar la IP / URL de Ollama en la red (actual: {url})',
   'ollama.choose':
       'Elige un modelo [1-{n}], [u] para IP/URL (Enter para mantener "{model}"): ',
+  'tool.proposed': 'La IA quiere ejecutar',
+  'tool.ask_remember': '[s] solo esta vez, [a] permitir siempre esta acción, [N] no: ',
+  'tool.ask': '¿Ejecutar? [s/N]: ',
+  'tool.no_terminal': '⚠️  {name} necesita tu confirmación y no hay terminal: no se ejecutó.',
+  'tool.none_allowed': 'Nada permitido: todo cambio pide confirmación.',
+  'tool.allowed': 'Permitidas (/permissions revoke <nombre>):',
+  'help.tools': 'Permite que la IA use las herramientas MCP (--no-tools lo desactiva).',
+  'help.hub_owner': 'Dueño de Marmelo Hub en el que se queda la IA (por defecto: el del remoto Hub de esta carpeta).',
+  'chat.mcp_no_tools': 'Nota: la IA de este chat no usa las herramientas MCP.',
 };

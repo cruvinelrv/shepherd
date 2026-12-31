@@ -35,7 +35,7 @@ Add to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  shepherd: ^0.17.0
+  shepherd: ^0.18.0
 ```
 
 ## Contributing & Architecture
@@ -254,6 +254,10 @@ Exports all registered domains and owners to `devops/domains.yaml`, allowing you
 Ask questions about your project (or your whole multi-repo workspace) straight from the terminal, backed by Gemini.
 
 ### Setup
+`marmelo` is a short way to the same agent: `marmelo`, `marmelo "what does this project do?"`, `marmelo mcp connect`. In the chat, `/mcp` lists MCP servers and `/exit` leaves.
+
+The AI in the chat uses the MCP servers configured in `~/.shepherd` (Marmelo Hub, Agenda, Drive, Observer and others). It asks before changing anything (once, always for that action, or no); cancelling, deleting, reaching other people and running commands ask every time. `/permissions` lists and revokes what was allowed, `--no-tools` turns tools off, and in a Marmelo Hub repository the Hub tools stay with that repository's owner (`--hub-owner` overrides). Servers from a project's `.shepherd/` folder are not opened by the chat.
+
 ```sh
 # Requires an active session
 shepherd login

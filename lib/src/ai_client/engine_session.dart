@@ -14,8 +14,11 @@ class EngineSession {
   List<String> projects;
   final bool offline;
 
+  /// Whether this engine can use the host's tools (older ones ignore them).
+  final bool usesTools;
+
   EngineSession._(this.client, this.provider, this.model, this.mode,
-      this.projects, this.offline);
+      this.projects, this.offline, this.usesTools);
 
   /// Starts [exe], and says hello with the user's login. Throws [RpcException]
   /// when the engine refuses (no login, nothing configured, ...).
@@ -28,6 +31,8 @@ class EngineSession {
     String mode = 'fast',
     List<String> projects = const [],
     bool? rag,
+    List<Map<String, dynamic>> tools = const [],
+    String? hubOwner,
   }) async {
     final client = await RpcClient.start(exe.path);
     try {
@@ -41,6 +46,8 @@ class EngineSession {
         if (provider != null) 'provider': provider,
         if (model != null) 'model': model,
         if (rag != null) 'rag': rag,
+        if (tools.isNotEmpty) 'tools': tools,
+        if (hubOwner != null) 'hubOwner': hubOwner,
         'auth': login.toAuth(),
       });
       final s = (r['session'] as Map?)?.cast<String, dynamic>() ?? const {};
@@ -51,6 +58,7 @@ class EngineSession {
         '${s['mode'] ?? mode}',
         ((s['projects'] as List?) ?? const []).map((e) => '$e').toList(),
         (r['auth'] as Map?)?['offline'] == true,
+        (r['capabilities'] as Map?)?['tools'] == true,
       );
     } catch (_) {
       await client.close();

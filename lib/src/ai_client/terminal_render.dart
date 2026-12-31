@@ -79,6 +79,14 @@ class TurnRenderer {
     out.writeln(text);
   }
 
+  /// Ends what is being drawn, before something else writes to the terminal.
+  void pause() {
+    _closeReasoning();
+    _clearStatus();
+    if (_lineOpen) out.writeln();
+    _lineOpen = false;
+  }
+
   void handle(RpcNotification n) {
     final p = n.params;
     final rid = p['requestId'];

@@ -3,11 +3,13 @@ import 'dart:io';
 
 import '../i18n/i18n.dart';
 import '../tools/domain/services/ai_config_service.dart';
+import '../tools/presentation/commands/mcp_command.dart';
 import '../tools/presentation/commands/model_switch/model_options.dart';
 import '../tools/presentation/commands/model_switch/model_switch_command.dart';
 import '../utils/ansi_colors.dart';
 import 'diff_view.dart';
 import 'engine_session.dart';
+import 'mcp_bridge.dart';
 import 'rpc_client.dart';
 import 'command_hints.dart';
 import 'command_runner.dart';
@@ -22,9 +24,86 @@ class TerminalChat {
   final CommandRunner commandRunner;
   late final StreamSubscription<RpcNotification> _events;
 
-  TerminalChat(this.session, {CommandRunner? commandRunner})
-      : commandRunner = commandRunner ?? CommandRunner() {
-    _events = session.client.notifications.listen(_renderer.handle);
+  /// The name the chat shows: `shepherd ai` and `marmelo` differ only here.
+  final String agent;
+  static const defaultAgent = 'Shepherd AI';
+
+  TerminalChat(this.session,
+      {CommandRunner? commandRunner,
+      this.agent = defaultAgent,
+      McpBridge? mcp})
+      : commandRunner = commandRunner ?? CommandRunner(),
+        mcp = mcp ?? McpBridge.empty() {
+    _events = session.client.notifications.listen((n) {
+      if (n.method == 'tools/call') {
+        unawaited(_tool(n.params));
+      } else {
+        _renderer.handle(n);
+      }
+    });
+  }
+
+  /// The MCP tools this chat can run for the engine.
+  final McpBridge mcp;
+
+  /// Whether the person can be asked (false with piped input).
+  bool _canPrompt = true;
+
+  /// Runs a tool the engine asked for, after the person agrees when it must.
+  Future<void> _tool(Map<String, dynamic> p) async {
+    final callId = p['callId'];
+    final args = (p['arguments'] as Map?)?.cast<String, dynamic>() ?? const {};
+    var approved = true;
+    var remember = false;
+    if (p['confirm'] == true) {
+      approved = false;
+      _renderer.pause();
+      if (_canPrompt && stdin.hasTerminal) {
+        print(
+            '\n${AnsiColors.bold}${t('tool.proposed')}${AnsiColors.reset} ${AnsiColors.brightCyan}${p['name']}${AnsiColors.reset}');
+        print('${AnsiColors.gray}${describeArguments(args)}${AnsiColors.reset}');
+        final always = p['canRemember'] == true;
+        stdout.write(t(always ? 'tool.ask_remember' : 'tool.ask'));
+        final answer = readToolAnswer(stdin.readLineSync(), canRemember: always);
+        approved = answer.approved;
+        remember = answer.remember;
+      } else {
+        print('${AnsiColors.yellow}${t('tool.no_terminal', {'name': p['name']})}${AnsiColors.reset}');
+      }
+    } else {
+      _renderer.pause();
+      print('${AnsiColors.gray}🔧 ${p['name']}${AnsiColors.reset}');
+    }
+    final ({String output, String? error}) result = approved
+        ? await mcp.run('${p['name']}', args)
+        : (output: '', error: null);
+    try {
+      await session.client.request('tools/result', {
+        'callId': callId,
+        'approved': approved,
+        'output': result.output,
+        if (result.error != null) 'error': result.error,
+        'remember': remember,
+      });
+    } on RpcException catch (_) {
+      // the turn was interrupted: nobody is waiting for this any more
+    }
+  }
+
+  /// `/permissions` lists what was allowed for good; `/permissions revoke x`.
+  Future<void> _permissions(String rest) async {
+    final revoke = rest.startsWith('revoke ') ? rest.substring(7).trim() : '';
+    final r = await session.client.request(
+        'tools/permissions', {if (revoke.isNotEmpty) 'revoke': revoke});
+    final list = (r['permissions'] as List?) ?? const [];
+    if (list.isEmpty) {
+      print(t('tool.none_allowed'));
+      return;
+    }
+    print(t('tool.allowed'));
+    for (final scope in list) {
+      print('  $scope');
+    }
   }
 
   Future<void> close() async {
@@ -36,7 +115,7 @@ class TerminalChat {
     final where =
         session.projects.isEmpty ? t('chat.whole_workspace') : session.projects.join(', ');
     print(
-        '\n${AnsiColors.bold}🤖 Shepherd AI${AnsiColors.reset} — ${AnsiColors.brightCyan}${session.model}${AnsiColors.reset} (${providerDisplayName(session.provider)}) | ${t('chat.mode_where', {
+        '\n${AnsiColors.bold}🤖 $agent${AnsiColors.reset} — ${AnsiColors.brightCyan}${session.model}${AnsiColors.reset} (${providerDisplayName(session.provider)}) | ${t('chat.mode_where', {
           'mode': session.mode,
           'where': where
         })}');
@@ -74,7 +153,7 @@ class TerminalChat {
       final line = stdin.readLineSync()?.trim();
       if (line == null) break;
       if (line.isEmpty) continue;
-      if (const {'exit', 'quit', ':q', 'sair', 'salir'}.contains(line.toLowerCase())) {
+      if (isExit(line)) {
         break;
       }
       if (line.startsWith('/')) {
@@ -88,12 +167,20 @@ class TerminalChat {
     print(t('chat.bye'));
   }
 
+  /// The words that leave the chat, with or without the slash.
+  static bool isExit(String line) {
+    final word = line.toLowerCase();
+    return const {'exit', 'quit', ':q', 'sair', 'salir'}
+        .contains(word.startsWith('/') ? word.substring(1) : word);
+  }
+
   /// Sends one question and shows the answer. Returns false when it failed.
   ///
   /// Files and terminal commands the AI proposes are confirmed here; when commands
   /// ran, their results go back to the AI (at most [maxFollowUps] times in a row)
   /// so it can go on or fix what failed.
   Future<bool> ask(String text, {bool canPrompt = true, int depth = 0}) async {
+    _canPrompt = canPrompt;
     int? turn;
     final sigint = ProcessSignal.sigint.watch().listen((_) {
       if (turn != null) session.client.cancel(turn!);
@@ -319,6 +406,10 @@ class TerminalChat {
             'scope':
                 session.projects.isEmpty ? t('chat.whole_workspace') : session.projects.join(', ')
           }));
+        case '/permissions' || '/permissoes' || '/permisos':
+          await _permissions(rest);
+        case '/mcp':
+          await _mcp(rest);
         case '/rag':
           print(t('chat.rag_note'));
         case '/help' || '/ajuda' || '/ayuda' || '/?':
@@ -330,6 +421,18 @@ class TerminalChat {
       stderr.writeln('❌ ${describeRpcError(e)}');
     }
     return null;
+  }
+
+  /// The same as `shepherd mcp`, without leaving the chat. A failure there
+  /// must not end the conversation.
+  Future<void> _mcp(String rest) async {
+    try {
+      await McpCommand.execute(
+          rest.isEmpty ? const [] : rest.split(RegExp(r'\s+')));
+    } catch (e) {
+      stderr.writeln('❌ $e');
+    }
+    print('${AnsiColors.gray}${t(session.usesTools ? 'chat.mcp_note' : 'chat.mcp_no_tools')}${AnsiColors.reset}');
   }
 
   Future<void> _switchModel(String arg) async {

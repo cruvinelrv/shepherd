@@ -566,7 +566,7 @@ class McpClientService {
           McpOAuthService.load(config.id) != null) {
         final refreshed =
             await _resolveHttpConfig(config, forceRefresh: true);
-        return _callToolHttp(
+        return await _callToolHttp(
           refreshed,
           toolName,
           arguments,
@@ -596,7 +596,8 @@ class McpClientService {
                 }
               }
             }
-            return buffer.toString().trim();
+            final text = buffer.toString().trim();
+            return result['isError'] == true ? 'MCP error: $text' : text;
           }
           return jsonEncode(result);
         }

@@ -9,6 +9,7 @@ import '../tools/presentation/commands/ai_config_command.dart';
 import '../tools/presentation/commands/model_switch/model_switch_command.dart';
 import 'engine_installer.dart';
 import 'engine_session.dart';
+import 'mcp_bridge.dart';
 import 'rpc_client.dart';
 import 'session_reader.dart';
 import 'terminal_chat.dart';
@@ -26,6 +27,8 @@ ArgParser createAiParser() {
     ..addFlag('plan', negatable: false, help: t('help.plan'))
     ..addFlag('auto', negatable: false, help: t('help.auto'))
     ..addFlag('rag', help: t('help.rag'))
+    ..addFlag('tools', defaultsTo: true, help: t('help.tools'))
+    ..addOption('hub-owner', help: t('help.hub_owner'))
     ..addMultiOption('file', abbr: 'f', help: t('help.file'))
     ..addOption('profile', help: t('help.profile'))
     ..addFlag('advanced', negatable: false, hide: true)
@@ -50,18 +53,20 @@ ArgParser createAiParser() {
 
 /// `shepherd ai`: the CLI's own part is the login, the engine's installation
 /// and the terminal. The AI itself runs in the engine, a separate program.
-Future<void> runAiLauncher(List<String> arguments) async {
+Future<void> runAiLauncher(List<String> arguments,
+    {String agent = TerminalChat.defaultAgent, String command = 'shepherd ai'}) async {
+  String usage() => t('launcher.usage').replaceAll('shepherd ai', command);
   final ArgResults args;
   try {
     args = createAiParser().parse(arguments);
   } catch (e) {
-    print(t('launcher.bad_args', {'e': e, 'usage': t('launcher.usage')}));
+    print(t('launcher.bad_args', {'e': e, 'usage': usage()}));
     exitCode = 64;
     return;
   }
 
   if (args['help'] == true && args.command == null) {
-    print(t('launcher.usage'));
+    print(usage());
     print('');
     print(createAiParser().usage);
     return;
@@ -113,6 +118,9 @@ Future<void> runAiLauncher(List<String> arguments) async {
   final mode =
       args['plan'] == true ? 'plan' : (args['auto'] == true ? 'auto' : args['mode'] as String);
 
+  final mcp = args['tools'] == true ? await McpBridge.discover() : McpBridge.empty();
+  final hubOwner = args['hub-owner'] as String? ?? await hubOwnerOfFolder();
+
   final EngineSession session;
   try {
     session = await EngineSession.start(
@@ -123,6 +131,8 @@ Future<void> runAiLauncher(List<String> arguments) async {
       mode: mode,
       projects: args['projects'] as List<String>,
       rag: args.wasParsed('rag') ? args['rag'] as bool : null,
+      tools: mcp.declarations,
+      hubOwner: hubOwner,
     );
   } on RpcException catch (e) {
     stderr.writeln('❌ ${describeRpcError(e)}');
@@ -130,7 +140,7 @@ Future<void> runAiLauncher(List<String> arguments) async {
     return;
   }
 
-  final chat = TerminalChat(session);
+  final chat = TerminalChat(session, agent: agent, mcp: mcp);
   try {
     final question = await _question(args);
     if (question == null) {

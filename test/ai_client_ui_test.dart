@@ -102,6 +102,7 @@ void hintTests() {
       for (final c in ['/plan', '/auto', '/fast', '/model', '/projects', '/help', 'exit']) {
         expect(wide, contains(c));
       }
+      expect(wide, contains('/mcp'));
       expect(wide, contains('carry out the plan'));
       final narrow = plain(TerminalChat.promptHint(60));
       expect(narrow, isNot(contains('carry out the plan')));

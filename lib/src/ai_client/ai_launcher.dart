@@ -50,18 +50,20 @@ ArgParser createAiParser() {
 
 /// `shepherd ai`: the CLI's own part is the login, the engine's installation
 /// and the terminal. The AI itself runs in the engine, a separate program.
-Future<void> runAiLauncher(List<String> arguments) async {
+Future<void> runAiLauncher(List<String> arguments,
+    {String agent = TerminalChat.defaultAgent, String command = 'shepherd ai'}) async {
+  String usage() => t('launcher.usage').replaceAll('shepherd ai', command);
   final ArgResults args;
   try {
     args = createAiParser().parse(arguments);
   } catch (e) {
-    print(t('launcher.bad_args', {'e': e, 'usage': t('launcher.usage')}));
+    print(t('launcher.bad_args', {'e': e, 'usage': usage()}));
     exitCode = 64;
     return;
   }
 
   if (args['help'] == true && args.command == null) {
-    print(t('launcher.usage'));
+    print(usage());
     print('');
     print(createAiParser().usage);
     return;
@@ -130,7 +132,7 @@ Future<void> runAiLauncher(List<String> arguments) async {
     return;
   }
 
-  final chat = TerminalChat(session);
+  final chat = TerminalChat(session, agent: agent);
   try {
     final question = await _question(args);
     if (question == null) {

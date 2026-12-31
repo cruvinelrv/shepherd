@@ -13,11 +13,13 @@ const Map<String, String> ptAi2 = {
       '❌ Opção ou modelo não reconhecido. Digite "/model" para ver a lista.',
   'chat.model_changed': '✅ Modelo alterado para: {model} ({provider})',
   'chat.help':
-      '  /plan | /auto | /fast       muda o modo (com texto depois, já pergunta)\n  /executar [auto]            executa o plano: arquivos (você confirma) e comandos de terminal (você confirma cada um)\n  /model [nome]               troca o modelo ou o provedor\n  /projects a,b               limita o contexto e os arquivos a estes projetos\n  sair                        encerra\nCtrl+C durante uma resposta interrompe só a resposta.',
+      '  /plan | /auto | /fast       muda o modo (com texto depois, já pergunta)\n  /executar [auto]            executa o plano: arquivos (você confirma) e comandos de terminal (você confirma cada um)\n  /model [nome]               troca o modelo ou o provedor\n  /projects a,b               limita o contexto e os arquivos a estes projetos\n  /mcp [connect]              lista ou conecta servidores MCP\n  /exit                       encerra (ou sair)\nCtrl+C durante uma resposta interrompe só a resposta.',
   'chat.hint_full':
-      '/plan só planeja · /executar executa o plano · /auto grava na hora · /fast pergunta antes · /model · /projects · /help · sair',
+      '/plan só planeja · /executar executa o plano · /auto grava na hora · /fast pergunta antes · /model · /projects · /mcp · /help · sair',
   'chat.hint_short':
-      '/plan /executar /auto /fast · /model · /projects · /help · sair',
+      '/plan /executar /auto /fast /model /projects /mcp sair',
+  'chat.mcp_note':
+      'Obs.: a IA deste chat ainda não usa as ferramentas MCP.',
   'chat.help_mode_cmd': '/mode [fast|plan|auto]',
   'installer.env_missing':
       '{env} aponta para um arquivo que não existe: {path}',

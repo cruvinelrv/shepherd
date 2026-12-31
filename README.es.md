@@ -250,6 +250,8 @@ Exporta todos los dominios y responsables registrados a `devops/domains.yaml`, p
 Haz preguntas sobre tu proyecto (o sobre todo tu workspace multi-repo) directamente desde la terminal, con Gemini.
 
 ### Configuración
+`marmelo` es un atajo al mismo agente: `marmelo`, `marmelo "¿qué hace este proyecto?"`, `marmelo mcp connect`. En el chat, `/mcp` lista los servidores MCP y `/exit` sale.
+
 ```sh
 # Requiere una sesión activa
 shepherd login

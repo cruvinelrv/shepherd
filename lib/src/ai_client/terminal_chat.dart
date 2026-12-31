@@ -3,6 +3,7 @@ import 'dart:io';
 
 import '../i18n/i18n.dart';
 import '../tools/domain/services/ai_config_service.dart';
+import '../tools/presentation/commands/mcp_command.dart';
 import '../tools/presentation/commands/model_switch/model_options.dart';
 import '../tools/presentation/commands/model_switch/model_switch_command.dart';
 import '../utils/ansi_colors.dart';
@@ -22,7 +23,12 @@ class TerminalChat {
   final CommandRunner commandRunner;
   late final StreamSubscription<RpcNotification> _events;
 
-  TerminalChat(this.session, {CommandRunner? commandRunner})
+  /// The name the chat shows: `shepherd ai` and `marmelo` differ only here.
+  final String agent;
+  static const defaultAgent = 'Shepherd AI';
+
+  TerminalChat(this.session,
+      {CommandRunner? commandRunner, this.agent = defaultAgent})
       : commandRunner = commandRunner ?? CommandRunner() {
     _events = session.client.notifications.listen(_renderer.handle);
   }
@@ -36,7 +42,7 @@ class TerminalChat {
     final where =
         session.projects.isEmpty ? t('chat.whole_workspace') : session.projects.join(', ');
     print(
-        '\n${AnsiColors.bold}🤖 Shepherd AI${AnsiColors.reset} — ${AnsiColors.brightCyan}${session.model}${AnsiColors.reset} (${providerDisplayName(session.provider)}) | ${t('chat.mode_where', {
+        '\n${AnsiColors.bold}🤖 $agent${AnsiColors.reset} — ${AnsiColors.brightCyan}${session.model}${AnsiColors.reset} (${providerDisplayName(session.provider)}) | ${t('chat.mode_where', {
           'mode': session.mode,
           'where': where
         })}');
@@ -74,7 +80,7 @@ class TerminalChat {
       final line = stdin.readLineSync()?.trim();
       if (line == null) break;
       if (line.isEmpty) continue;
-      if (const {'exit', 'quit', ':q', 'sair', 'salir'}.contains(line.toLowerCase())) {
+      if (isExit(line)) {
         break;
       }
       if (line.startsWith('/')) {
@@ -86,6 +92,13 @@ class TerminalChat {
       }
     }
     print(t('chat.bye'));
+  }
+
+  /// The words that leave the chat, with or without the slash.
+  static bool isExit(String line) {
+    final word = line.toLowerCase();
+    return const {'exit', 'quit', ':q', 'sair', 'salir'}
+        .contains(word.startsWith('/') ? word.substring(1) : word);
   }
 
   /// Sends one question and shows the answer. Returns false when it failed.
@@ -319,6 +332,8 @@ class TerminalChat {
             'scope':
                 session.projects.isEmpty ? t('chat.whole_workspace') : session.projects.join(', ')
           }));
+        case '/mcp':
+          await _mcp(rest);
         case '/rag':
           print(t('chat.rag_note'));
         case '/help' || '/ajuda' || '/ayuda' || '/?':
@@ -330,6 +345,18 @@ class TerminalChat {
       stderr.writeln('❌ ${describeRpcError(e)}');
     }
     return null;
+  }
+
+  /// The same as `shepherd mcp`, without leaving the chat. A failure there
+  /// must not end the conversation.
+  Future<void> _mcp(String rest) async {
+    try {
+      await McpCommand.execute(
+          rest.isEmpty ? const [] : rest.split(RegExp(r'\s+')));
+    } catch (e) {
+      stderr.writeln('❌ $e');
+    }
+    print('${AnsiColors.gray}${t('chat.mcp_note')}${AnsiColors.reset}');
   }
 
   Future<void> _switchModel(String arg) async {

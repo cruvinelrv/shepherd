@@ -1,3 +1,8 @@
+## Unreleased
+
+- **`marmelo` command:** a short way to the agent, the same chat as `shepherd ai` under the name Marmelo (`marmelo login` and `marmelo mcp` too). `shepherd ai` is unchanged.
+- **Chat commands:** `/mcp` (list or connect MCP servers), `/exit` and `/quit`.
+
 ## 0.17.1 - 2026-12-18
 
 ### AI Config Security, Persistence & Agent Loop Reliability

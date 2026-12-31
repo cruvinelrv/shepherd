@@ -48,8 +48,16 @@ jobs:
       - name: Install dependencies
         run: dart pub get --no-example
 
+      # One bundle per executable (`dart build cli` takes one target), then
+      # `marmelo` and its library join the `shepherd` bundle.
       - name: Compile Standalone Native Binary (CLI Bundle)
-        run: dart build cli -o dist_build
+        shell: bash
+        run: |
+          set -e
+          dart build cli -t bin/shepherd.dart -o dist_build
+          dart build cli -t bin/marmelo.dart -o dist_marmelo
+          cp dist_marmelo/bundle/bin/* dist_build/bundle/bin/
+          cp dist_marmelo/bundle/lib/* dist_build/bundle/lib/
 
       # The executable lives only in bin/: it loads its native libraries (SQLite,
       # needed by RAG) from ../lib, which resolves for bin/<exe> but not for a
@@ -79,6 +87,7 @@ jobs:
           WS=$(mktemp -d)
           cd "$WS"
           "$SMOKE/bin/${{ matrix.binary }}" version
+          "$SMOKE/bin/marmelo" --version
 
       # The AI runs in a separate engine that `shepherd ai` installs from a signed
       # feed. Installing it here proves the feed, the signature and the download
@@ -120,6 +129,7 @@ jobs:
           New-Item -ItemType Directory -Path $ws -Force | Out-Null
           Set-Location $ws
           & "$smoke\bin\${{ matrix.binary }}" version
+          & "$smoke\bin\marmelo.exe" --version
 
       - name: Engine install check (Windows)
         if: runner.os == 'Windows'

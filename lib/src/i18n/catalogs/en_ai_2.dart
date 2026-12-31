@@ -13,11 +13,13 @@ const Map<String, String> enAi2 = {
       '❌ Option or model not recognized. Type "/model" to see the list.',
   'chat.model_changed': '✅ Model changed to: {model} ({provider})',
   'chat.help':
-      '  /plan | /auto | /fast       change the mode (text after it is asked right away)\n  /run [auto]                 carry out the plan: files (you confirm) and terminal commands (you confirm each)\n  /model [name]               switch the model or the provider\n  /projects a,b               limit the context and the files to these projects\n  exit                        quit\nCtrl+C during an answer stops only the answer.',
+      '  /plan | /auto | /fast       change the mode (text after it is asked right away)\n  /run [auto]                 carry out the plan: files (you confirm) and terminal commands (you confirm each)\n  /model [name]               switch the model or the provider\n  /projects a,b               limit the context and the files to these projects\n  /mcp [connect]              list or connect MCP servers\n  /exit                       quit (also exit)\nCtrl+C during an answer stops only the answer.',
   'chat.hint_full':
-      '/plan only plan · /run carry out the plan · /auto write now · /fast ask first · /model · /projects · /help · exit',
+      '/plan only plan · /run carry out the plan · /auto write now · /fast ask first · /model · /projects · /mcp · /help · exit',
   'chat.hint_short':
-      '/plan /run /auto /fast · /model · /projects · /help · exit',
+      '/plan /run /auto /fast /model /projects /mcp /help exit',
+  'chat.mcp_note':
+      'Note: the AI in this chat does not use MCP tools yet.',
   'chat.help_mode_cmd': '/mode [fast|plan|auto]',
   'installer.env_missing': '{env} points to a file that does not exist: {path}',
   'installer.download_failed':

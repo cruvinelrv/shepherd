@@ -13,11 +13,13 @@ const Map<String, String> esAi2 = {
       '❌ Opción o modelo no reconocido. Escribe "/model" para ver la lista.',
   'chat.model_changed': '✅ Modelo cambiado a: {model} ({provider})',
   'chat.help':
-      '  /plan | /auto | /fast       cambia el modo (con texto después, pregunta de una vez)\n  /ejecutar [auto]            ejecuta el plan: archivos (tú confirmas) y comandos de terminal (confirmas cada uno)\n  /model [nombre]             cambia el modelo o el proveedor\n  /projects a,b               limita el contexto y los archivos a estos proyectos\n  salir                       termina\nCtrl+C durante una respuesta interrumpe solo la respuesta.',
+      '  /plan | /auto | /fast       cambia el modo (con texto después, pregunta de una vez)\n  /ejecutar [auto]            ejecuta el plan: archivos (tú confirmas) y comandos de terminal (confirmas cada uno)\n  /model [nombre]             cambia el modelo o el proveedor\n  /projects a,b               limita el contexto y los archivos a estos proyectos\n  /mcp [connect]              lista o conecta servidores MCP\n  /exit                       termina (o salir)\nCtrl+C durante una respuesta interrumpe solo la respuesta.',
   'chat.hint_full':
-      '/plan solo planifica · /ejecutar ejecuta el plan · /auto escribe ya · /fast pregunta antes · /model · /projects · /help · salir',
+      '/plan solo planifica · /ejecutar ejecuta el plan · /auto escribe ya · /fast pregunta antes · /model · /projects · /mcp · /help · salir',
   'chat.hint_short':
-      '/plan /ejecutar /auto /fast · /model · /projects · /help · salir',
+      '/plan /ejecutar /auto /fast /model /projects /mcp salir',
+  'chat.mcp_note':
+      'Nota: la IA de este chat todavía no usa las herramientas MCP.',
   'chat.help_mode_cmd': '/mode [fast|plan|auto]',
   'installer.env_missing': '{env} apunta a un archivo que no existe: {path}',
   'installer.download_failed':

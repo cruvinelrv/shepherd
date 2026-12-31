@@ -566,7 +566,7 @@ class McpClientService {
           McpOAuthService.load(config.id) != null) {
         final refreshed =
             await _resolveHttpConfig(config, forceRefresh: true);
-        return _callToolHttp(
+        return await _callToolHttp(
           refreshed,
           toolName,
           arguments,
